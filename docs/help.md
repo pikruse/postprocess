@@ -40,6 +40,7 @@ Runout has no account and no server of its own, and it doesn't track you. Files 
 |---|---|---|
 | Settings and logins | `~/Library/Application Support/Runout` | `%LOCALAPPDATA%\Runout` |
 | Videos | `~/Movies/Runout` | `Videos\Runout` |
+| Backups of ShaperBox's library | `shaperbox`, in the folder above | `shaperbox`, in the folder above |
 | Converted projects | `~/Downloads` | `Downloads` |
 | Log | `~/Library/Logs/Runout.log` | `%LOCALAPPDATA%\Runout\Runout.log` |
 

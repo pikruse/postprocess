@@ -13,6 +13,7 @@
     <button data-mode="beats">Beats</button>
     <button data-mode="reels">Reels</button>
     <button data-mode="projects">Ableton ↔ FL</button>
+    <button data-mode="presets">ShaperBox</button>
   </nav>
   <div id="accounts" role="group" aria-label="Accounts"></div>
   <button id="openSettings" class="text">Settings</button>
@@ -35,6 +36,7 @@
   <input type="file" id="rfile" multiple accept="video/*,.mp4,.mov,.m4v,.webm" hidden>
   <input type="file" id="pfile" multiple accept=".als,.flp,.zip" hidden>
   <input type="file" id="pfolder" webkitdirectory hidden>
+  <input type="file" id="sfile" multiple accept=".fst,.fxp,.vstpreset,.zip" hidden>
 
   <div class="listHead" id="listHead" hidden>
     <span id="count"></span>
@@ -45,6 +47,7 @@
   <ul id="queue" class="list"></ul>
   <ul id="rqueue" class="list" hidden></ul>
   <ul id="pqueue" class="list" hidden></ul>
+  <ul id="squeue" class="list" hidden></ul>
 
   <details class="activity">
     <summary>Activity <span id="lastLine"></span></summary>
@@ -203,6 +206,39 @@
   <div class="go">
     <div id="pnotice" class="notice" role="status"></div>
     <button id="pstart" class="primary"></button>
+  </div>
+</aside>
+
+<!-- ───────────── ShaperBox settings ───────────── -->
+<aside id="presetsMode" hidden>
+  <section>
+    <h3>What to drop</h3>
+    <p class="hint">ShaperBox presets as .fst (FL Studio), .fxp or .vstpreset files, or a folder or zip of them. Repeats are left out.</p>
+  </section>
+
+  <section>
+    <h3>Do this with them</h3>
+    <label class="f">Presets go<select id="sto">
+      <option value="library">Into ShaperBox, under MY PRESETS</option>
+      <option value="fxp">Into .fxp files</option>
+      <option value="vstpreset">Into .vstpreset files</option></select></label>
+    <div id="slibrary">
+      <p class="hint" id="slibraryHint"></p>
+      <details class="help"><summary>Do they sync to my Cableguys account?</summary>
+        <p>They're queued like presets you save in ShaperBox yourself, so they may. Undo takes them out on this computer, but maybe not online.</p></details>
+    </div>
+    <label class="f" id="ssaveField">Save in<input id="ssaveTo" spellcheck="false" placeholder="~/Downloads"></label>
+  </section>
+
+  <section id="sundoBox" hidden>
+    <h3>Undo</h3>
+    <p class="hint" id="slast"></p>
+    <div class="acts"><button id="sundo">Take them out again</button></div>
+  </section>
+
+  <div class="go">
+    <div id="snotice" class="notice" role="status"></div>
+    <button id="sstart" class="primary"></button>
   </div>
 </aside>
 </main>

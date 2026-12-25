@@ -5,6 +5,7 @@ Runout does what comes after the beat is made. It's a free desktop app for Mac a
 - **Beats:** makes a video that moves with your beat, and uploads or schedules it to YouTube and BeatStars.
 - **Reels:** schedules vertical videos to Instagram, TikTok and YouTube Shorts.
 - **Ableton ↔ FL:** turns an Ableton Live project into an FL Studio one, or the other way around.
+- **ShaperBox presets:** puts `.fst`, `.fxp` and `.vstpreset` presets into ShaperBox, for any DAW.
 
 ![Runout rendering a beat, with two more ready to upload](docs/beats.jpg)
 
@@ -45,6 +46,7 @@ To upload as well, [connect YouTube, BeatStars or Buffer](docs/accounts.md). You
 - [Beats](docs/beats.md): scheduling, titles, tags, BeatStars, and what's in the video
 - [Reels](docs/reels.md): captions, trial reels, ManyChat and Buffer's limits
 - [Ableton ↔ FL](docs/projects.md): what carries over and what doesn't
+- [ShaperBox presets](docs/shaperbox.md): add them to ShaperBox, or save them as .fxp or .vstpreset
 - [Help](docs/help.md): when something goes wrong, and where your files and logins are
 - [For developers](docs/developers.md): run it from the code, use the command line, make a release
 
@@ -53,4 +55,4 @@ To upload as well, [connect YouTube, BeatStars or Buffer](docs/accounts.md). You
 Copyright 2026 Peter Kruse. Runout is free software under the [GNU General Public License v3](LICENSE), without a warranty.
 The installers include [other people's work](docs/developers.md#other-peoples-work), each under its own license.
 
-Runout isn't connected to Ableton, Image-Line, BeatStars, Buffer, Google, Instagram or TikTok.
+Runout isn't connected to Ableton, Image-Line, BeatStars, Buffer, Google, Instagram, TikTok or Cableguys.
