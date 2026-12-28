@@ -42,8 +42,7 @@ GitHub builds all three installers on every pull request. It installs each one o
 in the window, renders two videos, converts a project both ways, checks that it reaches Buffer and quits.
 
 1. Set `VERSION` in `src/app.py`, and the same version in the three download links in `readme.md`. The build fails if they differ. The links
-   name a version because GitHub's `releases/latest` links skip pre-releases. The first release after 1.1.0-beta.2 also needs
-   `PostProcess` instead of `Runout` in the links' file names.
+   name a version because GitHub's `releases/latest` links skip pre-releases.
 2. Merge when you're ready to do the next steps too. The links only work once the release is published.
 3. Push a tag with the same number: `git fetch && git tag v1.1.0-beta.1 origin/main && git push origin v1.1.0-beta.1`.
 4. The installers land in a draft, which only you can see. Open [Releases](https://github.com/pikruse/postprocess/releases), click the

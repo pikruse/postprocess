@@ -15,12 +15,11 @@ PostProcess is in beta. It works, but you may run into bugs. [Tell me about them
 
 | Your computer | Download |
 |---|---|
-| Mac with an M-series chip | [Runout-apple-silicon.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.2/Runout-apple-silicon.pkg) |
-| Mac with an Intel chip | [Runout-intel.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.2/Runout-intel.pkg) |
-| Windows 10 or 11 | [Runout-Setup.exe](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.2/Runout-Setup.exe) |
+| Mac with an M-series chip | [PostProcess-apple-silicon.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.3/PostProcess-apple-silicon.pkg) |
+| Mac with an Intel chip | [PostProcess-intel.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.3/PostProcess-intel.pkg) |
+| Windows 10 or 11 | [PostProcess-Setup.exe](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.3/PostProcess-Setup.exe) |
 
-<!-- For the next release: the installers are called PostProcess-* from then on, so change the three links and remove this note. -->
-PostProcess used to be called Runout. These downloads are from before the new name, so the app and its folders still say Runout.
+PostProcess used to be called Runout. [Coming from Runout](docs/install.md#coming-from-runout) says how to switch. Your logins come along.
 
 Macs need macOS 13.5 or newer. To see which chip yours has, choose **About This Mac** in the Apple menu. Every version is on the
 [releases page](https://github.com/pikruse/postprocess/releases).

@@ -1336,8 +1336,9 @@ const GUIDE = {
   projects: { what: 'Turn an Ableton Live project into an FL Studio one, or the other way around', page: 'projects.md', needs: [],
     steps: ['Drop a project from either program', 'Click Convert', 'Open the result. "Conversion report.md" inside it lists what you have to redo by hand'],
     note: 'No account needed. Your original project isn\'t changed.' },
-  presets: { what: 'Put ShaperBox presets from FL Studio into ShaperBox, for any program', page: 'shaperbox.md', needs: [],
-    steps: ['Drop a folder, a zip or single presets', 'Close your music programs, then click Add to ShaperBox', 'Open ShaperBox and look under MY PRESETS'],
+  presets: { what: 'Use ShaperBox and Gross Beat presets from FL Studio in any program', page: 'shaperbox.md', needs: [],
+    steps: ['Drop a folder, a zip or single presets', 'For ShaperBox, close your music programs and click Add to ShaperBox. They show up under MY PRESETS',
+            'For Gross Beat, choose it under "Presets go". You get a bank per preset, to open in the plugin'],
     note: 'No account needed. ShaperBox\'s library is backed up first, and Undo takes the presets out again.' },
 };
 const tabName = m => document.querySelector(`#modes [data-mode=${m}]`).textContent;
