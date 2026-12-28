@@ -1,10 +1,11 @@
 # packaging/grossbeat_check.py
-"""Turn made-up Gross Beat presets into banks, and read those the way the plugin does. Touches nothing of yours.
+"""Put made-up Gross Beat presets into a made-up FL Studio, and turn them into banks. Touches nothing of yours.
 
     python packaging/grossbeat_check.py
 """
 import io
 import json
+import shutil
 import struct
 import sys
 import tempfile
@@ -12,8 +13,10 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import gui
 from src import grossbeat as gb
-from src import shaperbox
+from src import shaperbox, system
+from src.daw.flp import events
 
 
 def state(mark="", version=0x80003, curve=3):
@@ -28,7 +31,7 @@ def state(mark="", version=0x80003, curve=3):
 
 
 def fst(*plugins, wide=True):
-    """An FL preset with these plugins: [(name, state)]."""
+    """An FL preset with these plugins: [(name, state)]. With more than one it's a mixer track's."""
     def event(eid, data):
         n, size = len(data), b""
         while True:
@@ -36,10 +39,12 @@ def fst(*plugins, wide=True):
             size += bytes([low | 128 if n else low])
             if not n:
                 return bytes([eid]) + size + data
-    body = b"\x40\x01" + event(199, b"24.1.2\0")
+    mixer = len(plugins) > 1
+    body = event(199, b"24.1.2\0") + b"\x9f\1\2\3\4" + b"\x1c\3" + event(236, b"a mixer track") * mixer
     for name, data in plugins:
-        body += event(201, name.encode("utf-16-le") + b"\0\0" if wide else name.encode() + b"\0") + event(213, data)
-    return b"FLhd" + struct.pack("<IHHH", 6, 0x30, 1, 96) + b"FLdt" + struct.pack("<I", len(body)) + body
+        body += event(201, name.encode("utf-16-le") + b"\0\0" if wide else name.encode() + b"\0") + event(212, bytes(52)) + b"\x9b\0\0\0\0"
+        body += event(213, data) + b"\x62\1\0" * mixer
+    return b"FLhd" + struct.pack("<IHHH", 6, 0x40 if mixer else 0x30, 1, 96) + b"FLdt" + struct.pack("<I", len(body)) + body
 
 
 def load(bank):
@@ -59,6 +64,84 @@ def load(bank):
     data = f.read(little())
     assert f.read() == b""
     return name.rstrip(b"\0").decode("latin-1"), data
+
+
+def into_fl(tmp, pack, one, two, old):
+    """Everything about adding them to FL Studio's own list."""
+    # Where that is: FL's settings say so
+    real = Path.home, system.WINDOWS
+    home, music = tmp / "home", tmp / "Music é"
+    try:
+        Path.home, system.WINDOWS = staticmethod(lambda: home), False
+        assert gb.fl_folder() is None
+        assert "Open it once" in refused(gb.add, pack, "Pack")
+        settings = home / "Library/Preferences/Image-Line/reg.xml"
+        settings.parent.mkdir(parents=True)
+        xml = '<?xml version="1.0" encoding="utf-8"?>\n<XMLReg><Key Name="Key1"><Key Name="HKEY_CURRENT_USER"><Key Name="Software"><Key Name="Image-Line">' \
+              '<Key Name="Shared"><Key Name="Paths">%s</Key></Key></Key></Key></Key></Key></XMLReg>'
+        settings.write_text(xml % "", encoding="utf-8")
+        inside = "FL Studio/Presets/Plugin presets/Effects/Gross Beat"
+        assert gb.fl_folder() == home / "Documents/Image-Line" / inside
+        settings.write_text(xml % f'<Value Name="Shared data" Type="2">{music}/</Value>', encoding="utf-8")
+        assert gb.fl_folder() == music / inside
+    finally:
+        Path.home, system.WINDOWS = real
+    gb.fl_folder()                                             # the real one: it only has to run here
+    fl = music / inside
+    gb.fl_folder = lambda: fl
+    assert "Open it once" in refused(gb.add, pack, "Pack") and not music.exists()
+    (music / "FL Studio").mkdir(parents=True)
+
+    def listed():
+        """{path: state} of what FL would find there. Each has to be a preset for one plugin."""
+        out = {}
+        for f in fl.rglob("*.fst"):
+            blob = f.read_bytes()
+            (data, _), = gb.presets(blob)
+            assert blob[8:10] == b"\x30\0" and [i for i, _ in events(blob)] == [199, 159, 28, 201, 212, 155, 213], f
+            out[f.relative_to(fl).as_posix()] = data
+        return out
+
+    section = {"Pack/One.fst": one, "Pack/Mixer é.fst": two, "Pack/Mixer é 2.fst": one, "Pack/Old.fst": old,
+               "Pack/A name that is longer than the plugin has room for.fst": old}
+    calls = iter([False] * 14)                                 # stops in the middle
+    try:
+        gb.add(pack, "Pack", should_stop=lambda: next(calls, True))
+        raise AssertionError("it should have stopped")
+    except gb.Cancelled:
+        assert not listed() and not (fl / "Pack").exists()
+    r = gb.add(pack, "Pack")
+    assert (r["to"], r["added"], r["had"], r["repeats"], r["other"], r["section"]) == ("fl", 5, 0, 1, 3, "Pack"), r
+    assert sorted(r["bad"]) == ["cut.fst", "long.fst", "new.fst", "short.fst"] and Path(r["output"]) == fl / "Pack"
+    assert listed() == section, list(listed())
+    assert (fl / "Pack/One.fst").read_bytes() == (pack / "a/One.fst").read_bytes()
+    r = gb.add(pack, "Pack again")
+    assert (r["added"], r["had"]) == (0, 5) and listed() == section
+
+    # One preset goes into the list itself, next to another with that name
+    alone = tmp / "alone"
+    alone.mkdir()
+    for n, slots in enumerate((state("three"), state("four"))):
+        (alone / "One.fst").write_bytes(fst(("Gross Beat", slots)))
+        r = gb.add(alone, "One")
+        assert (r["added"], r["section"], Path(r["output"])) == (1, "", fl / ("One 2.fst" if n else "One.fst")), r
+        assert gb.presets((alone / "One.fst").read_bytes())[0][0] == slots
+
+    # The app sorts them: with nothing chosen they go to FL, also next to ShaperBox presets
+    shutil.rmtree(fl)
+    quiet = {"save_to": tmp, "log": lambda *_: None}
+    r = gui._presets({"to": None, "source": pack, "title": "Pack"}, **quiet)
+    assert r["to"] == "fl" and listed() == section
+    from shaperbox_check import fst as shaper
+    (pack / "Shaper.fst").write_bytes(shaper())
+    shutil.rmtree(fl)
+    shaperbox._add = lambda found, *_: (len(found), 0)
+    r = gui._presets({"to": None, "source": pack, "title": "Pack"}, **quiet)
+    assert (r["to"], r["added"], r["gross"], r["fl"]["added"], r["fl"]["other"]) == ("library", 1, 0, 5, 0) and listed() == section, r
+    assert sorted(r["bad"]) == ["Named.fst", "Reverb.fst", "empty.fst"] and Path(r["output"]) == fl / "Pack", r["bad"]
+    gb.fl_folder = lambda: None
+    r = gui._presets({"to": None, "source": pack, "title": "Pack"}, **quiet)
+    assert r["gross"] == 8 and "fl" not in r, r
 
 
 def refused(f, *args, **kw):
@@ -115,6 +198,7 @@ def main():
             assert why in refused(gb.run, tmp / name, name, save_to=out)
         (tmp / "none").mkdir()
         assert "no .fst" in refused(gb.run, tmp / "none", "None", save_to=out)
+        into_fl(tmp, pack, one, two, old)
     print(json.dumps({"grossbeat": "fine"}))
 
 

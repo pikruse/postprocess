@@ -18,7 +18,8 @@ Projects: an Ableton Live project becomes an FL Studio one, or the other way aro
 src/daw/convert.py). Also its own queue.
 
 Presets: ShaperBox presets go into ShaperBox's library, or become another kind of preset file (see
-src/shaperbox.py). Gross Beat's become banks (src/grossbeat.py). They share the projects' queue, because both take seconds.
+src/shaperbox.py). Gross Beat's go into FL Studio's list, or become banks (src/grossbeat.py). They share the projects'
+queue, because both take seconds.
 """
 
 import argparse
@@ -622,24 +623,35 @@ def _project_worker():
                 system.notify(f"✗ {job['title']} failed: {_friendly(e)}")
 
 
-def _presets(job, **how):
+def _presets(job, save_to, **how):
+    """Each preset goes where it belongs, unless the user wants files, or only Gross Beat's."""
     from src import grossbeat, shaperbox
+    what = job["source"], job["title"]
+    if job["to"] == "fl":
+        return grossbeat.add(*what, **how)
     if job["to"] != "fxb":
         try:
-            return shaperbox.run(job["source"], job["title"], kind=job["to"], **how)
-        except shaperbox.OnlyGrossBeat:            # then there's only one thing to do with them
-            pass
-    return grossbeat.run(job["source"], job["title"], **how)
+            result = shaperbox.run(*what, kind=job["to"], save_to=save_to, **how)
+        except shaperbox.OnlyGrossBeat:
+            if not job["to"]:
+                return grossbeat.add(*what, **how)
+        else:
+            if result["gross"] and not job["to"] and grossbeat.fl_folder():
+                fl = grossbeat.add(*what, **how)
+                result.update(gross=0, fl={**fl, "other": 0}, output=fl["output"], bad=[f for f in result["bad"] if f not in fl["bad"]])
+            return result
+    return grossbeat.run(*what, save_to=save_to, **how)
 
 
 def _do_presets(job_id, job):
-    doing, stopping = "saving" if job["to"] else "adding", _stopper(job_id)
+    doing, stopping = "adding" if job["to"] in (None, "fl") else "saving", _stopper(job_id)
     _set_status(job_id, doing)
     try:
         result = _presets(job, save_to=job["save_to"], log=_log, should_stop=stopping,
                           progress=lambda f: _set_status(job_id, f"{doing} {int(f * 100)}%"))
         _let_go(job_id, "done", url=result["output"], result=result)
-        system.notify(f"✓ {job['title']} {'added to ShaperBox' if result['to'] == 'library' else 'saved as .' + result['to']}")
+        added = {"library": "added to ShaperBox" + " and Gross Beat" * ("fl" in result), "fl": "added to Gross Beat"}
+        system.notify(f"✓ {job['title']} {added.get(result['to']) or 'saved as .' + result['to']}")
     except Exception as e:
         if stopping():
             _let_go(job_id, "cancelled")
@@ -1054,8 +1066,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"plugins": known_plugins(), "learning": _learning["status"],
                         "save_to": SAVE_FOLDER, "fl_projects": FL_PROJECTS})
         elif path == "/api/preset/info":
-            from src import shaperbox
-            self._json({"found": (shaperbox.LIBRARY / "presets.db").is_file(), "save_to": SAVE_FOLDER, "last": shaperbox.last_added()})
+            from src import grossbeat, shaperbox
+            self._json({"found": (shaperbox.LIBRARY / "presets.db").is_file(), "fl": bool(grossbeat.fl_folder()), "save_to": SAVE_FOLDER,
+                        "last": shaperbox.last_added()})
         elif path == "/api/settings":
             self._json(_settings())
         elif path == "/api/busy":
@@ -1246,7 +1259,7 @@ class Handler(BaseHTTPRequestHandler):
             "source": source,
             "filename": filename,
             "title": title,
-            "to": q["to"] if q.get("to") in ("fxp", "vstpreset", "fxb") else None,        # None: into ShaperBox's library
+            "to": q["to"] if q.get("to") in ("fxp", "vstpreset", "fl", "fxb") else None,      # None: into ShaperBox and Gross Beat
             "save_to": self._save_folder(q),
             "status": "queued",
             "url": None,
