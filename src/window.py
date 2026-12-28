@@ -43,11 +43,15 @@ def set_theme(theme):
         else:
             from PyObjCTools import AppHelper
             AppHelper.callAfter(program.setAppearance_, look)
-    elif system.WINDOWS:                                       # pywebview only knows how to follow the system
-        from webview.platforms import winforms
-        winforms.BrowserView.BrowserForm.is_dark_theme = lambda form: is_dark()
-        if _window and _window.native:
-            _window.native.update_title_bar_theme()
+    elif _window:
+        _title_bar()
+
+
+def _title_bar():
+    """On Windows, pywebview only knows how to follow the system. Have this window ask is_dark() instead."""
+    if system.WINDOWS and _window.native is not None:
+        _window.native.is_dark_theme = is_dark
+        _window.native.update_title_bar_theme()
 
 
 def is_dark():
@@ -123,6 +127,7 @@ def run(url, background, busy, stop, ready=lambda: None):
     _window = webview.create_window(app.NAME, url, width=width, height=height, x=x, y=y, min_size=(min(700, width), min(560, height)),
                                     background_color=background, text_select=True)
     _window.events.closing += closing
+    _window.events.before_show += _title_bar
     _window.events.loaded += ready
     webview.start(private_mode=False, storage_path=str(app.DATA / "window"))
 

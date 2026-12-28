@@ -1,6 +1,7 @@
 # packaging/window_check.py
 """Open the app's window from the code and use its page: add a beat, cancel it halfway and retry, try to close
 the window, then quit. It changes the settings of whoever runs it, so it's meant for the build machines."""
+import os
 import sys
 import threading
 import time
@@ -47,7 +48,7 @@ def use_it(gui, window, problems):
             if window.system.MAC:                       # the whole app is, title bar included, so WebKit says so too
                 until(f"the window is {theme} too", lambda: js("systemDark.matches") == (theme == "dark"), 10)
             elif window.system.WINDOWS:
-                assert window._window.native.is_dark_theme() == (theme == "dark"), f"the title bar isn't {theme}"
+                until(f"the title bar is {theme} too", lambda: window._window.native.is_dark_theme() == (theme == "dark"), 10)
         js("document.querySelector('#schemes input[value=ocean]').click(); document.getElementById('skip').checked = true; document.getElementById('start').click()")
         until("it renders", lambda: js("items[0].status").startswith("rendering"))
         assert gui.app.page_choices()["opts"]["scheme"] == "ocean", "the page's choices aren't kept"
@@ -73,6 +74,8 @@ def main():
     threading.Thread(target=use_it, args=(gui, window, problems), daemon=True).start()
     gui.main()
     if problems:
+        if os.environ.get("GITHUB_ACTIONS"):           # on the run's own page, next to the failed step
+            print(f"::error title=Window check::{problems[0]!r}", flush=True)
         raise SystemExit(f"FAILED: {problems[0]!r}")
     assert not list(gui.app.RENDERS.glob("Window_test*")), "a cancelled render left its video behind"
     print("ALL FINE")

@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 from src import system
@@ -64,6 +65,11 @@ def write_private(path, text):
     tmp = path.with_name(path.name + ".tmp")
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
         f.write(text)
+    for wait in (0.05, 0.1, 0.2, 0.4, 0.8):
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:                     # Windows, while something else reads the old one
+            time.sleep(wait)
     os.replace(tmp, path)
 
 
