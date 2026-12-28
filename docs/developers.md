@@ -74,6 +74,7 @@ in the window, renders two videos, converts a project both ways, checks that it 
 | `beatstars_uploader.py` | Works BeatStars Studio in Chrome, with Playwright |
 | `buffer_uploader.py` | Uploads videos to Buffer and schedules the posts |
 | `src/daw/` | Ableton ↔ FL. Start at `convert.py` (Ableton to FL) and `fl_to_live.py` (FL to Ableton) |
+| `src/shaperbox.py` | ShaperBox presets (.fst, .fxp, .vstpreset) into ShaperBox's library, or into another format. `packaging/shaperbox_check.py` tests it |
 | `packaging/` | The app bundle, the installers and the checks that run on them |
 
 In `src/daw/`, `als.py` and `als_write.py` read and write Live sets, `flp_read.py` and `flp.py` do FL projects, `wrapper.py` and `states.py`
@@ -88,6 +89,7 @@ The installers include these, each under its own license:
 - [librosa](https://github.com/librosa/librosa) (ISC)
 - [Playwright](https://github.com/microsoft/playwright-python) (Apache 2.0)
 - [pywebview](https://github.com/r0x0r/pywebview) (BSD)
+- [shaperbox-importer](https://github.com/PhillipAmend/shaperbox-importer) (MIT, [license](../licenses/shaperbox-importer.txt)), which `src/shaperbox.py` is based on
 - [Oxanium](https://github.com/sevmeyer/oxanium) (SIL Open Font License)
 
 These are the main ones. `requirements.txt` lists the libraries Runout asks for.

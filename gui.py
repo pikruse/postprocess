@@ -16,6 +16,9 @@ queue, so they never wait behind a render.
 
 Projects: an Ableton Live project becomes an FL Studio one, or the other way around (see
 src/daw/convert.py). Also its own queue.
+
+Presets: ShaperBox presets go into ShaperBox's library, or become another kind of preset file (see
+src/shaperbox.py). They share the projects' queue, because both take seconds.
 """
 
 import argparse
@@ -53,7 +56,7 @@ _log_lines = []
 _lock = threading.Lock()
 _job_queue = queue.Queue()        # beats (render + upload, slow)
 _reel_queue = queue.Queue()       # reels (Buffer upload + posts)
-_project_queue = queue.Queue()    # Ableton and FL projects to convert (seconds each)
+_project_queue = queue.Queue()    # Ableton and FL projects to convert, and presets to add (seconds each)
 _job_ids = itertools.count(1)
 _stop = threading.Event()
 _ready = threading.Event()         # the window shows the page
@@ -575,7 +578,7 @@ def _reel_worker():
 
 FL_PROJECTS = system.tilde(system.DOCUMENTS / "Image-Line/FL Studio/Projects")
 SAVE_FOLDER = system.tilde(system.DOWNLOADS)       # where conversions go when no folder is given
-PROJECT_EXTS = (".als", ".flp", ".zip", ".wav", ".aif", ".aiff", ".flac", ".mp3", ".ogg", ".m4a")
+PROJECT_EXTS = (".als", ".flp", ".fst", ".fxp", ".vstpreset", ".zip", ".wav", ".aif", ".aiff", ".flac", ".mp3", ".ogg", ".m4a")
 BATCH_ID = re.compile(r"^[0-9a-f]{16}$")
 _learning = {"status": ""}        # "reading 40%" while learning plugins, then how it went
 
@@ -596,6 +599,9 @@ def _project_worker():
         job = _take(job_id)
         if not job:
             continue
+        if job["kind"] == "preset":
+            _do_presets(job_id, job)
+            continue
         _set_status(job_id, "converting")
         try:
             from src.daw.convert import convert    # heavy import, deferred
@@ -614,6 +620,32 @@ def _project_worker():
                 _let_go(job_id, f"error: {_friendly(e)}")
                 _log(f"ERROR ({job['title']}): {_friendly(e)}")
                 system.notify(f"✗ {job['title']} failed: {_friendly(e)}")
+
+
+def _do_presets(job_id, job):
+    from src import shaperbox
+    doing, stopping = "saving" if job["to"] else "adding", _stopper(job_id)
+    _set_status(job_id, doing)
+    try:
+        result = shaperbox.run(job["source"], job["title"], kind=job["to"], save_to=job["save_to"], log=_log, should_stop=stopping,
+                               progress=lambda f: _set_status(job_id, f"{doing} {int(f * 100)}%"))
+        _let_go(job_id, "done", url=result["output"], result=result)
+        system.notify(f"✓ {job['title']} {'saved as .' + job['to'] if job['to'] else 'added to ShaperBox'}")
+    except Exception as e:
+        if stopping():
+            _let_go(job_id, "cancelled")
+            _log(f"Cancelled: {job['title']}")
+        else:
+            _let_go(job_id, f"error: {_friendly(e)}")
+            _log(f"ERROR ({job['title']}): {_friendly(e)}")
+            system.notify(f"✗ {job['title']} failed: {_friendly(e)}")
+
+
+def _undo_presets():
+    from src import shaperbox
+    count = shaperbox.undo()
+    _log(f"Took {count} presets out of ShaperBox again")
+    return {"count": count, "last": shaperbox.last_added()}
 
 
 def _learn_plugins(folder):
@@ -985,6 +1017,9 @@ class Handler(BaseHTTPRequestHandler):
             from src.daw.wrapper import known_plugins
             self._json({"plugins": known_plugins(), "learning": _learning["status"],
                         "save_to": SAVE_FOLDER, "fl_projects": FL_PROJECTS})
+        elif path == "/api/preset/info":
+            from src import shaperbox
+            self._json({"found": (shaperbox.LIBRARY / "presets.db").is_file(), "save_to": SAVE_FOLDER, "last": shaperbox.last_added()})
         elif path == "/api/settings":
             self._json(_settings())
         elif path == "/api/busy":
@@ -1001,6 +1036,7 @@ class Handler(BaseHTTPRequestHandler):
 
         handle = {"/api/submit": self._handle_submit, "/api/submit_reel": self._handle_reel,
                   "/api/project/file": self._handle_project_file, "/api/submit_project": self._handle_project,
+                  "/api/submit_presets": self._handle_presets, "/api/preset/undo": lambda q, size: _undo_presets(),
                   "/api/project/again": self._handle_project_again, "/api/open": self._handle_open,
                   "/api/sign_in": lambda q, size: _sign_in(_account(q)), "/api/sign_out": lambda q, size: _sign_out(_account(q, "youtube", "beatstars", "buffer")),
                   "/api/sign_in/cancel": lambda q, size: _stop_signing_in(_account(q)) or _accounts(),
@@ -1038,7 +1074,7 @@ class Handler(BaseHTTPRequestHandler):
                 if ok:
                     job.update(status="queued", cancel=False, note=None)
             if ok:
-                (_reel_queue if job["kind"] == "reel" else _job_queue).put(job_id)
+                {"reel": _reel_queue, "preset": _project_queue}.get(job["kind"], _job_queue).put(job_id)
                 _log(f"Retrying: {job['title']}"
                      + (" (upload only)" if job.get("render") else "")
                      + (" (posts only)" if job.get("asset_id") else ""))
@@ -1054,7 +1090,7 @@ class Handler(BaseHTTPRequestHandler):
             with _lock:
                 for jid in [jid for jid, j in _jobs.items() if not _is_active(j["status"])]:
                     job = _jobs.pop(jid)
-                    if job["kind"] == "project":
+                    if job["kind"] in ("project", "preset"):
                         shutil.rmtree(job["path"], ignore_errors=True)   # the uploaded copy
                     else:
                         _remove_quietly(job["path"])
@@ -1141,7 +1177,7 @@ class Handler(BaseHTTPRequestHandler):
         if any(p in ("", ".", "..") or "\\" in p or "\0" in p for p in parts):
             _bad("bad file name")
         if os.path.splitext(parts[-1])[1].lower() not in PROJECT_EXTS:
-            _bad(f"{parts[-1]} isn't part of an Ableton or FL project")
+            _bad(f"{parts[-1]} isn't something Runout can use here")
         path = os.path.join(self._batch_dir(q), *parts)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         self._write_body(path, parts[-1], size)
@@ -1149,23 +1185,51 @@ class Handler(BaseHTTPRequestHandler):
             os.utime(path, (int(q["mtime"]) / 1000,) * 2)
         return parts[-1]
 
-    def _handle_project(self, q, size):
+    def _uploaded(self, q, name):
+        """What /api/project/file put together: (its folder, the zip in it or that same folder, file name, title)."""
         folder = self._batch_dir(q)
         try:
             top = os.listdir(folder)
         except OSError:
             _bad("nothing was uploaded")
-        filename = os.path.basename(q.get("filename", "")) or "Project"
-        title = q.get("title", "").strip() or os.path.splitext(filename)[0]
-        save_to = os.path.expanduser(q.get("save_to", "").strip() or SAVE_FOLDER)
-        if not os.path.isabs(save_to):
-            _bad("the save folder must be a full path, like ~/Documents/Beats")
         zips = [f for f in top if f.lower().endswith(".zip")]
+        filename = os.path.basename(q.get("filename", "")) or name
+        return (folder, os.path.join(folder, zips[0]) if zips else folder, filename,
+                q.get("title", "").strip() or os.path.splitext(filename)[0])
+
+    def _save_folder(self, q):
+        save_to = os.path.expanduser(q.get("save_to", "").strip() or SAVE_FOLDER)
+        return save_to if os.path.isabs(save_to) else _bad("the save folder must be a full path, like ~/Documents/Beats")
+
+    def _handle_presets(self, q, size):
+        folder, source, filename, title = self._uploaded(q, "Presets")
+        job = {
+            "kind": "preset",
+            "path": folder,
+            "source": source,
+            "filename": filename,
+            "title": title,
+            "to": q["to"] if q.get("to") in ("fxp", "vstpreset") else None,        # None: into ShaperBox's library
+            "save_to": self._save_folder(q),
+            "status": "queued",
+            "url": None,
+            "result": None,
+        }
+        job_id = next(_job_ids)
+        with _lock:
+            _jobs[job_id] = job
+        _project_queue.put(job_id)
+        _log(f"Queued presets: {title} ({filename})")
+        return job_id
+
+    def _handle_project(self, q, size):
+        folder, source, filename, title = self._uploaded(q, "Project")
+        save_to = self._save_folder(q)
         job_id = next(_job_ids)
         job = {
             "kind": "project",
             "path": folder,
-            "source": os.path.join(folder, zips[0]) if zips else folder,
+            "source": source,
             "filename": filename,
             "title": title,
             "pick": q.get("pick", "").strip() or None,
@@ -1341,6 +1405,7 @@ _SNAPSHOT_KEYS = {
     "reel": ("kind", "status", "url", "filename", "title", "caption", "keyword",
              "ig_mode", "collabs", "trial_delay", "yt_title", "publish_at", "channels", "draft", "note"),
     "project": ("kind", "status", "url", "filename", "title", "as_zip", "result"),
+    "preset": ("kind", "status", "url", "filename", "title", "result", "note"),
 }
 
 

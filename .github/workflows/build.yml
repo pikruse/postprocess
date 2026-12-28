@@ -52,6 +52,8 @@ jobs:
             | xargs -0 -n1 sh -c 'echo "$(otool -l "$0" | awk "/LC_BUILD_VERSION/{b=1} b&&/minos/{print \$2; exit} /LC_VERSION_MIN_MACOSX/{m=1} m&&/version/{print \$2; exit}") $0"' \
             | sort -V | tail -4 | tee /tmp/newest
           python -c "import os,sys; v=open('/tmp/newest').read().split('\n')[-2].split()[0]; sys.exit(tuple(map(int,v.split('.')[:2])) > tuple(map(int,os.environ['MIN_MACOS'].split('.'))) and f'needs macOS {v}')"
+      - name: Add presets to a made-up ShaperBox library
+        run: python packaging/shaperbox_check.py
       - name: Click through a beat in the window
         run: python packaging/window_check.py
       - name: Install it
@@ -96,6 +98,8 @@ jobs:
           $version = python -c "from src.app import VERSION; print(VERSION)"
           & $iscc /Qp "/DVersion=$version" packaging\windows\runout.iss
           if ($LASTEXITCODE) { exit 1 }
+      - name: Add presets to a made-up ShaperBox library
+        run: python packaging/shaperbox_check.py
       - name: Click through a beat in the window
         run: python packaging/window_check.py
       - name: Install it

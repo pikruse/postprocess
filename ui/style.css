@@ -168,6 +168,7 @@ dialog [data-account=buffer]:not(:has(p)), dialog [data-account=buffer] .acts { 
 .slots .seg .used { background: var(--soft); border-color: var(--soft); }
 .slots .seg .new { background: var(--line); border-color: var(--line); }
 .slots.short { color: var(--warn); }
+#slibrary { display: grid; gap: 10px; }
 .help summary { font-size: 13px; cursor: pointer; }
 .help p { margin-top: 6px; font-size: 13px; color: var(--soft); }
 

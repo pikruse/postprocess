@@ -1,4 +1,4 @@
-// Runout's page. Sections: helpers · accounts · theme and frame · beats · reels · projects · settings · server polling
+// Runout's page. Sections: helpers · accounts · theme and frame · beats · reels · projects · presets · settings · server polling
 const $ = id => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
   const n = Object.assign(document.createElement(tag), props);
@@ -13,9 +13,9 @@ const store = {                                        // kept by the app, in pa
 const SHOW = HERE.mac ? 'Show in Finder' : HERE.windows ? 'Show in File Explorer' : 'Show in folder';
 let me = { producer: '', youtube: true, buffer: true };       // from Settings
 
-const items = [], reels = [], projects = [];
+const items = [], reels = [], projects = [], presets = [];
 let mode = 'beats';
-// Everything that differs between the three tabs
+// Everything that differs between the tabs
 const MODES = {
   beats: { list: items, noun: 'beat', side: 'beatsMode', ul: 'queue', notice: 'notice', input: 'file',
            empty: 'Drop beats', hint: 'mp3, wav, flac, aiff, m4a or ogg' },
@@ -23,6 +23,8 @@ const MODES = {
            empty: 'Drop reels', hint: 'Vertical video: mp4, mov, m4v or webm' },
   projects: { list: projects, noun: 'project', side: 'projectsMode', ul: 'pqueue', notice: 'pnotice', input: 'pfile',
               empty: 'Swap DAWs', hint: 'Drop an FL zip or .flp, or an Ableton folder, zip or .als' },
+  presets: { list: presets, noun: 'preset pack', side: 'presetsMode', ul: 'squeue', notice: 'snotice', input: 'sfile',
+             empty: 'ShaperBox', hint: 'Drop presets: .fst, .fxp or .vstpreset files, a folder or a zip' },
 };
 const AUDIO_RE = /\.(mp3|wav|flac|aiff?|m4a|ogg)$/i;
 const VIDEO_RE = /\.(mp4|mov|m4v|webm|avi)$/i;
@@ -175,6 +177,7 @@ function updateFrame() {
     const span = dates.length && (fmtDay(dates[0]) === fmtDay(dates[dates.length - 1]) ? fmtDay(dates[0])
       : `${fmtDay(dates[0])} to ${fmtDay(dates[dates.length - 1])}`);
     credit = mode === 'projects' ? 'FL projects become Ableton projects, and the other way around'
+      : mode === 'presets' ? (toFiles() ? `They become .${$('sto').value} files` : 'Close Ableton and other music programs before you add them')
       : mode === 'beats' && skips() ? `The ${pending.length === 1 ? 'video is' : 'videos are'} saved in ${HERE.renders}`
       : !dates.length ? `No publish times yet, so ${pending.length === 1 ? 'it goes' : 'they go'} out right away`
       : dates.length === pending.length ? `Publishing ${span}` : `${dates.length} of ${pending.length} scheduled, ${span}`;
@@ -194,7 +197,7 @@ function updateFrame() {
   const tall = !list.length;
   $('frame').classList.toggle('tall', tall);
   $('listHead').hidden = tall;
-  $('browseFolder').hidden = mode !== 'projects';
+  $('browseFolder').hidden = mode !== 'projects' && mode !== 'presets';
   put('count', sent.length ? `${sent.filter(it => it.status === 'done').length} of ${list.length} done` : '');
   $('headline').className = head.length > 32 ? 'longer' : head.length > 19 ? 'long' : '';
   $('clearDone').hidden = !sent.some(it => !isActive(it.status));
@@ -216,11 +219,13 @@ function updateFrame() {
 darkMode.addEventListener('change', updateFrame);
 
 function updateButtons() {
-  const [nb, nr, np] = [items, reels, projects].map(l => l.filter(it => !it.jobId).length);
+  const [nb, nr, np, ns] = [items, reels, projects, presets].map(l => l.filter(it => !it.jobId).length);
   const verb = skips() ? 'Render' : 'Upload', draft = $('rdraft').checked;
   $('start').textContent = nb ? `${verb} ${plural(nb, 'beat')}` : `${verb} beats`;
   $('rstart').textContent = draft ? (nr ? `Save ${plural(nr, 'draft')}` : 'Save drafts') : nr ? `Schedule ${plural(nr, 'reel')}` : 'Schedule reels';
   $('pstart').textContent = np ? `Convert ${plural(np, 'project')}` : 'Convert projects';
+  $('sstart').textContent = toFiles() ? `Save as .${$('sto').value}` : 'Add to ShaperBox';
+  $('sstart').disabled = sending || !ns;
   $('start').disabled = sending || !nb; $('rstart').disabled = sending || !nr; $('pstart').disabled = sending || !np;
 }
 let sending = false;
@@ -247,6 +252,7 @@ function fillStatus(it) {
   } else {
     let t = statusText(it);
     if (it.status === 'done' && it.isProject) t = 'Converted';
+    else if (it.status === 'done' && it.isPreset) t = it.result.to === 'library' ? 'Added' : 'Saved';
     else if (it.status === 'done' && it.url)
       t = /^draft: /.test(it.url) ? 'Drafts saved: ' + it.url.slice(7).replaceAll(' · ', ', ')
         : it.trialDelay !== undefined ? 'Scheduled on ' + it.url.replaceAll(' · ', ', ') : 'Rendered';
@@ -951,7 +957,7 @@ $('rstart').onclick = async () => {
 
 // ═══════════════ Projects (Ableton Live ↔ FL Studio) ═══════════════
 const P_OPT_IDS = ['psaveAs', 'psaveTo', 'psamples', 'plearnFrom'];
-const PART_RE = /\.(als|flp|wav|aiff?|flac|mp3|ogg|m4a)$/i;          // what a conversion can use from a project folder
+const PART_RE = /\.(als|flp|fst|fxp|vstpreset|wav|aiff?|flac|mp3|ogg|m4a)$/i;      // what a conversion can use from a folder
 const SKIP_DIRS = ['Backup', 'Ableton Project Info'];
 const SET_RE = /\.(als|flp)$/i;
 const stem = name => name.replace(/\.[^.]+$/, '');
@@ -990,7 +996,7 @@ $('pfolder').onchange = () => {
   if (!files.length) return;
   const parts = files.map(file => ({ file, path: file.webkitRelativePath.split('/').slice(1).join('/') }))
     .filter(p => PART_RE.test(p.path) && !p.path.split('/').some(d => d.startsWith('.') || SKIP_DIRS.includes(d)));
-  addProject(files[0].webkitRelativePath.split('/')[0], parts);
+  addFolder(files[0].webkitRelativePath.split('/')[0], parts);
   $('pfolder').value = '';
 };
 
@@ -1059,15 +1065,20 @@ async function post(url, params, body) {
   if (!resp.ok) throw new Error(data.error || 'server said ' + resp.status);
   return data;
 }
-async function sendProject(it) {
+// Sends files one by one into a folder the app makes for them, and returns that folder's id
+async function sendParts(it, parts) {
   const batch = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
+  for (const [k, p] of parts.entries()) {
+    it.status = `sending ${Math.floor(k / parts.length * 100)}%`; it.sync();
+    await post('/api/project/file', { batch, path: p.path, mtime: p.file.lastModified }, p.file);
+  }
+  return batch;
+}
+async function sendProject(it) {
   // Only the chosen set's own folder is needed, not other projects dropped along with it
   const root = folderOf(it.pick), parts = it.parts.filter(p => p.path === it.pick || (p.path.startsWith(root) && !SET_RE.test(p.path)));
   try {
-    for (const [k, p] of parts.entries()) {
-      it.status = `sending ${Math.floor(k / parts.length * 100)}%`; it.sync();
-      await post('/api/project/file', { batch, path: p.path, mtime: p.file.lastModified }, p.file);
-    }
+    const batch = await sendParts(it, parts);
     const { id } = await post('/api/submit_project', { batch, filename: it.name, title: it.title.trim(), pick: it.pick,
       save_to: $('psaveTo').value.trim(), zip: $('psaveAs').value === 'zip' ? '1' : '', samples: $('psamples').value });
     it.jobId = id; it.status = 'queued';
@@ -1109,6 +1120,98 @@ async function loadInfo() {
 $('plearn').onclick = async () => {
   await post('/api/project/learn', { folder: $('plearnFrom').value.trim() }).catch(e => say(e.message, true));
   loadInfo();
+};
+
+// ═══════════════ Presets (FL Studio → ShaperBox) ═══════════════
+const S_OPT_IDS = ['sto', 'ssaveTo'];
+const PRESET_RE = /\.(fst|fxp|vstpreset)$/i;
+const toFiles = () => $('sto').value !== 'library';
+
+function addPresets(name, parts) {
+  if (!/\.zip$/i.test(name) && !parts.length) return say(`There are no .fst, .fxp or .vstpreset files in "${name}"`, true);
+  const paths = parts.map(p => p.path).join('\n');
+  if (!presets.some(it => it.name === name && !it.jobId && it.parts.map(p => p.path).join('\n') === paths))
+    presets.push({ isPreset: true, file: true, name, parts, title: name.replace(/\.(zip|fst|fxp|vstpreset)$/i, ''), jobId: null, status: 'ready', url: null, result: null });
+  setMode('presets'); renderPresets();
+}
+// A folder with a Live set or an FL project is a project, even if there are presets in it too
+function addFolder(name, parts) {
+  const fst = parts.filter(p => PRESET_RE.test(p.path));
+  if (mode === 'presets' || (fst.length && !parts.some(p => SET_RE.test(p.path)))) addPresets(name, fst);
+  else addProject(name, parts.filter(p => !PRESET_RE.test(p.path)));
+}
+const presetFromServer = (jid, j) => ({ isPreset: true, file: null, name: j.filename, title: j.title, parts: [], jobId: jid, status: j.status, url: j.url, result: j.result });
+
+function presetNotes(it) {
+  const r = it.status === 'done' && it.result;
+  if (!r) return [];
+  const notes = [];
+  if (r.to === 'library') notes.push({ text: r.added ? 'Open ShaperBox and look under MY PRESETS' : 'ShaperBox already had all of them' });
+  if (r.had && r.added) notes.push({ text: `${plural(r.had, 'preset')} ${r.had === 1 ? 'was' : 'were'} already there` });
+  if (r.repeats) notes.push({ text: `${plural(r.repeats, 'repeat')} left out` });
+  if (r.bad.length) notes.push({ text: `No ShaperBox preset inside: ${some(r.bad)}`, kind: 'warn' });
+  return notes;
+}
+function buildPresets(it) {
+  const { top, locked } = rowShell(it, presets, 'Pack', renderPresets);
+  const meta = h('div'), body = h('div', { className: 'body' }, top);
+  if (locked) {
+    it.bars = h('div', { className: 'bars flat' });
+    const show = h('button', { textContent: SHOW }), acts = h('div', { className: 'acts' }, show);
+    show.onclick = () => openResult(it, 'show');
+    it.fields.push(() => {
+      const r = it.status === 'done' && it.result;
+      it.bars.hidden = !isWorking(it); acts.hidden = !r || !r.output;
+      meta.replaceChildren(...r ? [metaLine([plural(r.added, 'preset'), r.output && r.output.replace(/^\/Users\/[^/]+/, '~')])] : []);
+    });
+    body.append(it.bars, meta, acts);
+  } else {
+    meta.append(metaLine([/\.zip$/i.test(it.name) ? 'Zip' : plural(it.parts.length, 'file')]));
+    body.append(meta);
+  }
+  body.append(it.notesBox);
+  it.sync = () => { fillStatus(it); it.fields.forEach(f => f()); setNotes(it, presetNotes(it)); };
+  return h('li', { className: 'row' + (locked ? ' locked' : '') }, body);
+}
+const renderPresets = () => syncList($('squeue'), presets, buildPresets);
+function syncPresets() {
+  $('slibrary').hidden = toFiles(); $('ssaveField').hidden = !toFiles();
+  presets.forEach(it => it.sync && it.sync()); updateFrame();
+}
+$('sstart').onclick = async () => {
+  const to = $('sto').value;
+  sending = true; say(''); updateButtons();
+  try {
+    for (const it of presets.filter(it => !it.jobId)) {
+      try {
+        const batch = await sendParts(it, it.parts);
+        const { id } = await post('/api/submit_presets', { batch, filename: it.name, title: it.title.trim(), to, save_to: $('ssaveTo').value.trim() });
+        it.jobId = id; it.status = 'queued';
+      } catch (e) {
+        it.status = 'error: ' + e.message;
+        say(`"${it.title}" wasn't sent: ${e.message}`, true);
+      }
+      renderPresets();
+    }
+  } finally { sending = false; renderPresets(); }
+};
+
+// ── ShaperBox's library, and the last batch that went in ──
+async function loadPresetInfo() {
+  let r;
+  try { r = await (await fetch('/api/preset/info')).json(); } catch (e) { return; }
+  $('ssaveTo').placeholder = r.save_to;
+  $('slibraryHint').textContent = r.found ? 'Close Ableton, FL Studio and other music programs first. The library is backed up before anything changes.'
+    : "ShaperBox 3 has no library on this computer yet. Open ShaperBox once, or save the presets as files.";
+  $('sundoBox').hidden = !r.last;
+  if (r.last) $('slast').textContent = `Added last: ${plural(r.last.count, 'preset')} from "${r.last.title}", ${fmtWhen(r.last.when * 1000)}`;
+}
+$('sundo').onclick = async () => {
+  $('sundo').disabled = true;
+  try { const { count } = await post('/api/preset/undo', {}); say(`${plural(count, 'preset')} taken out of ShaperBox`); }
+  catch (e) { say(e.message, true); }
+  $('sundo').disabled = false;
+  loadPresetInfo();
 };
 
 // ═══════════════ Settings ═══════════════
@@ -1177,22 +1280,27 @@ function setMode(m) {
   if (HERE.saved.mode !== m) store.set('mode', m);
   if (m === 'reels' && !channelsLoaded) loadChannels(false);
   if (m === 'projects' && !infoLoaded) loadInfo();
+  if (m === 'presets') loadPresetInfo();
   updateFrame();
 }
 document.querySelectorAll('#modes button').forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
 
-// Files can be dropped anywhere: sound goes to Beats, video to Reels, Live and FL projects to Ableton ↔ FL
+// Files can be dropped anywhere: sound goes to Beats, video to Reels, Live and FL projects to Ableton ↔ FL,
+// ShaperBox presets to ShaperBox. A zip could be either of those two, so the open tab decides
 function addAny(files) {
   files = [...files];
   const audio = files.filter(f => AUDIO_RE.test(f.name)), video = files.filter(f => VIDEO_RE.test(f.name));
-  const sets = files.filter(f => /\.(als|flp|zip)$/i.test(f.name)), packs = files.filter(f => /\.alp$/i.test(f.name));
-  const other = files.filter(f => ![audio, video, sets, packs].some(l => l.includes(f)));
+  const isPack = f => mode === 'presets' && /\.zip$/i.test(f.name), fst = files.filter(f => PRESET_RE.test(f.name)), zips = files.filter(isPack);
+  const sets = files.filter(f => /\.(als|flp|zip)$/i.test(f.name) && !zips.includes(f)), packs = files.filter(f => /\.alp$/i.test(f.name));
+  const other = files.filter(f => ![audio, video, sets, packs, fst, zips].some(l => l.includes(f)));
   if (audio.length && !video.length) setMode('beats');
   if (video.length && !audio.length) setMode('reels');
   if (audio.length) addFiles(audio);
   if (video.length) addReels(video);
   for (const f of sets) addProject(f.name, [{ file: f, path: f.name }]);
-  if (audio.length || video.length || sets.length) Scene.hit();
+  for (const f of zips) addPresets(f.name, [{ file: f, path: f.name }]);
+  if (fst.length) addPresets(fst.length === 1 ? fst[0].name : `${fst.length} presets`, fst.map(f => ({ file: f, path: f.name })));
+  if (audio.length || video.length || sets.length || fst.length || zips.length) Scene.hit();
   if (packs.length) {
     setMode('projects');
     say(`Only Live can open a Live Pack. Double-click ${packs[0].name} to unpack it, then drop that folder here`, true);
@@ -1206,11 +1314,11 @@ async function addDrop(data) {
   const loose = files.filter(f => !names.includes(f.name));
   if (loose.length) addAny(loose);
   for (const dir of folders) {
-    try { addProject(dir.name, await readFolder(dir)); Scene.hit(); }
+    try { addFolder(dir.name, await readFolder(dir)); Scene.hit(); }
     catch (e) { say(`Couldn't read "${dir.name}": ${e.message}`, true); }
   }
 }
-for (const id of ['file', 'rfile', 'pfile']) $(id).onchange = () => { addAny($(id).files); $(id).value = ''; };
+for (const id of ['file', 'rfile', 'pfile', 'sfile']) $(id).onchange = () => { addAny($(id).files); $(id).value = ''; };
 const browse = () => $(MODES[mode].input).click();
 $('browseFolder').onclick = e => { e.stopPropagation(); $('pfolder').click(); };
 $('frame').onclick = browse;                             // the button inside bubbles up to here
@@ -1226,17 +1334,17 @@ addEventListener('drop', e => { if (isFiles(e)) { e.preventDefault(); dragDepth 
 
 $('clearDone').onclick = async () => {
   await fetch('/api/clear', { method: 'POST' }).catch(() => {});
-  for (const list of [items, reels, projects])
+  for (const list of [items, reels, projects, presets])
     for (let i = list.length - 1; i >= 0; i--)
       if (list[i].jobId && !isActive(list[i].status)) list.splice(i, 1);
-  render(); renderReels(); renderProjects();
+  render(); renderReels(); renderProjects(); renderPresets();
 };
 
 // The app calls this when the window is closed while something is still going
 function askToQuit() {
-  const going = items.concat(reels, projects).filter(it => it.jobId && isActive(it.status)), held = going.filter(it => reels.includes(it)).length;
+  const going = items.concat(reels, projects, presets).filter(it => it.jobId && isActive(it.status)), held = going.filter(it => reels.includes(it)).length;
   $('quitTitle').textContent = `Still working on ${plural(going.length, 'thing')}`;
-  $('quitText').textContent = [going.length > held ? "Beats and projects that aren't done are cancelled." : '', held ? 'Reels continue the next time you open Runout.' : ''].join(' ').trim();
+  $('quitText').textContent = [going.length > held ? "Beats, projects and presets that aren't done are cancelled." : '', held ? 'Reels continue the next time you open Runout.' : ''].join(' ').trim();
   if (!$('quitting').open) $('quitting').showModal();
 }
 $('quitNot').onclick = () => $('quitting').close();
@@ -1245,7 +1353,8 @@ $('quitNow').onclick = () => post('/api/quit', {});
 async function poll() {
   const data = await (await fetch('/api/jobs')).json();
   setAccounts(data.accounts);
-  const kinds = { beat: [items, itemFromServer, render], reel: [reels, reelFromServer, renderReels], project: [projects, projectFromServer, renderProjects] };
+  const kinds = { beat: [items, itemFromServer, render], reel: [reels, reelFromServer, renderReels], project: [projects, projectFromServer, renderProjects],
+                  preset: [presets, presetFromServer, renderPresets] };
   const changed = new Set();
   for (const [id, j] of Object.entries(data.jobs)) {
     const jid = +id, [list, fromServer, redraw] = kinds[j.kind];
@@ -1255,7 +1364,8 @@ async function poll() {
     if (j.status === 'done' && it.status !== 'done') Scene.hit();
     it.status = j.status; it.url = j.url; it.note = j.note;
     if (j.kind === 'beat') { it.scheme = j.scheme; it.beatstars = j.beatstars_url || it.beatstars; }
-    if (j.kind === 'project') it.result = j.result;
+    if (j.kind === 'project' || j.kind === 'preset') it.result = j.result;
+    if (j.kind === 'preset' && j.status === 'done') loadPresetInfo();
     changed.add(redraw);
   }
   changed.forEach(r => r());
@@ -1268,10 +1378,11 @@ remember('opts', OPT_IDS, syncBeats);
 $('tags').addEventListener('input', syncBeats);
 remember('reel-opts', R_OPT_IDS, syncReels);
 remember('project-opts', P_OPT_IDS, syncProjects);
+remember('preset-opts', S_OPT_IDS, syncPresets);
 buildSchemes();
 Scene.init($('scene'));
 setMode(MODES[HERE.saved.mode] ? HERE.saved.mode : 'beats');
-syncBeats(); syncReels(); loadSettings();
+syncBeats(); syncReels(); syncPresets(); loadSettings();
 // Slots free up as posts go out: refresh the readout every few minutes
 setInterval(() => { if (mode === 'reels' && channelsLoaded) loadCapacity(); }, 3 * 60 * 1000);
 poll();
