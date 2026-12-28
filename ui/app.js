@@ -235,6 +235,8 @@ function updateButtons() {
   $('pstart').textContent = np ? `Convert ${plural(np, 'project')}` : 'Convert projects';
   $('sstart').textContent = toFiles() ? `Save as .${$('sto').value}` : 'Add to ShaperBox';
   $('sstart').disabled = sending || !ns;
+  $('postNow').textContent = nb === 1 ? 'Post now' : 'Post first beat now';
+  $('postNow').disabled = sending || !nb || skips();
   $('start').disabled = sending || !nb; $('rstart').disabled = sending || !nr; $('pstart').disabled = sending || !np;
 }
 let sending = false;
@@ -615,13 +617,37 @@ async function ready(what) {
 }
 
 $('start').onclick = async () => {
-  let pending = items.filter(it => !it.jobId);
-  if (!pending.length || blockedBy(pending, beatProblems)) return;
+  const pending = items.filter(it => !it.jobId);
+  if (await upload(pending)) say('All queued. You can minimize PostProcess, a notification tells you when each one is done');
+};
+
+// The first beat goes out right away, and the rest follow from today, unless you gave them times already
+$('postNow').onclick = async () => {
+  const it = items.find(it => !it.jobId);
+  if (!it) return;
+  const before = it.publishAt;
+  it.publishAt = '';
+  if (!await upload([it])) { it.publishAt = before; return render(); }
+  const rest = items.filter(it => !it.jobId), every = Math.max(0, Math.round(+$('schedEvery').value || 0));
+  let note = `"${it.title}" goes out as soon as its video is made` + ($('privacy').value === 'public' ? '' : `, as ${$('privacy').value}`);
+  if (rest.length && every && !rest.some(it => it.publishAt)) {
+    const next = new Date();
+    next.setDate(next.getDate() + every);
+    $('schedStart').value = toLocalInput(next);
+    spread(rest, next, every, 'days');
+    note += `. ${rest.length === 1 ? 'The next one is' : `The other ${rest.length} are`} set to follow from ${fmtWhen(next)}. Click Upload when you're happy with that`;
+  }
+  say(note); render();
+};
+
+// Sends beats to the queue, after signing in where that's needed. true: they're all in it
+async function upload(pending) {
+  if (!pending.length || blockedBy(pending, beatProblems)) return false;
   const skip = skips(), bsUp = bsUploads(), defLink = $('defBeatstars').value.trim();
   sending = true; updateButtons();
   try {
-    if (!skip && !await ready('youtube')) return;
-    if (bsUp && pending.some(it => !it.beatstars) && !await ready('beatstars')) return;
+    if (!skip && !await ready('youtube')) return false;
+    if (bsUp && pending.some(it => !it.beatstars) && !await ready('beatstars')) return false;
     pending = pending.filter(it => items.includes(it));           // you can take some out meanwhile
     for (const it of pending) {
       await send(it, '/api/submit', {
@@ -644,11 +670,11 @@ $('start').onclick = async () => {
         it.beatstars = it.beatstars || (bsUp ? '' : defLink);
       });
     }
-    if (pending.every(it => it.jobId)) say('All queued. You can minimize PostProcess, a notification tells you when each one is done');
+    return pending.length > 0 && pending.every(it => it.jobId);
   } finally {
     sending = false; render();
   }
-};
+}
 
 async function retry(it, rerender) {
   const beat = items.includes(it);
