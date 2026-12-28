@@ -90,7 +90,7 @@ class Place:
     @property
     def alone(self):
         """The folder for a preset that isn't part of a pack."""
-        return "User" if self.own and self.title in ("Serum", "Looperator", "Effectrix 2") else ""
+        return "User" if self.own and self.title in ("Serum", "Serum 2", "Looperator", "Effectrix 2") else ""
 
     def keys(self, sizes):
         """What's in it already. FL's presets are compared by the state in them. Of the others it only reads those with a size in sizes."""
@@ -150,7 +150,7 @@ class Places:
                 return self.library("Serum 2")
             folder = _folder(name)
             here = folder and ("u-he" in folder.parts or self._open(folder))       # u-he's own presets are elsewhere, so this one may be new
-            return Place("Serum" if name == "Serum 2" else name, folder) if here else None
+            return Place(name, folder) if here else None
         return self._get(name, look)
 
     def fl_list(self, title, *path, here=True):

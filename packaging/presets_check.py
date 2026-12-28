@@ -164,7 +164,14 @@ def main():
         # With no plugin and no FL Studio there's nowhere to go
         assert "nowhere to put these" in refused(presets.run, kits / "Kit A/Serum", "Kit", **quiet)
 
-        for name in ("Serum 2", "Spire", "Looperator", "Effectrix 2", "ZENOLOGY", "autochroma"):
+        # With both, Serum's presets go to Serum 2, and it says so
+        for name in ("Serum", "Serum 2"):
+            (libraries / name).mkdir(parents=True)
+            place = presets.Places().library("Serum")
+            assert (place.title, place.folder, place.alone) == (name, libraries / name, "User")
+        (libraries / "Serum").rmdir()
+
+        for name in ("Spire", "Looperator", "Effectrix 2", "ZENOLOGY", "autochroma"):
             (libraries / name).mkdir(parents=True)
         fl.mkdir(parents=True)
         shaperbox_check.library()
@@ -221,7 +228,7 @@ def main():
         (one / "Renamed").mkdir(parents=True)
         (one / "Renamed/Another name.fst").write_bytes((kits / "Kit A/Serum/One.fst").read_bytes())
         r = presets.run(one, "One", **quiet)
-        assert (r["added"], r["had"], r["places"][0]["title"], r["output"]) == (0, 1, "Serum", None) and presets.last_added()["title"] == "Kits", r
+        assert (r["added"], r["had"], r["places"][0]["title"], r["output"]) == (0, 1, "Serum 2", None) and presets.last_added()["title"] == "Kits", r
 
         # Undo takes out what it put in, unless it has changed since
         assert presets.last_added()["count"] == 30
