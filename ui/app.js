@@ -998,7 +998,7 @@ $('rstart').onclick = async () => {
 };
 
 // ═══════════════ Projects (Ableton Live ↔ FL Studio) ═══════════════
-const P_OPT_IDS = ['psaveAs', 'psaveTo', 'psamples', 'plearnFrom'];
+const P_OPT_IDS = ['psaveFl', 'psaveLive', 'psaveTo', 'psamples', 'plearnFrom'];
 const PART_RE = /\.(als|flp|fst|fxp|vstpreset|wav|aiff?|flac|mp3|ogg|m4a)$/i;      // what a conversion can use from a folder
 const SKIP_DIRS = ['Backup', 'Ableton Project Info'];
 const SET_RE = /\.(als|flp)$/i;
@@ -1055,6 +1055,7 @@ function projectNotes(it) {
   if (!r) return notes;
   const toLive = r.to === 'live';
   if (toLive && !r.open) notes.push({ text: "Extract the zip before opening the set, or Live can't find the samples", kind: 'warn' });
+  if (!toLive && !r.open) notes.push({ text: 'In FL Studio, choose File, Open and pick the zip. No need to extract it' });
   if (toLive) notes.push({ text: r.sets > 1 ? `Open ${r.main} in Live 12. The other ${r.sets > 2 ? r.sets - 1 + ' sets are' : 'set is'} the FL project's other arrangement${r.sets > 2 ? 's' : ''}` : 'Opens in Live 12' });
   if (r.missing.length) notes.push({ text: `${plural(r.missing.length, 'sample')} missing: ${some(r.missing)}`, kind: 'warn' });
   if (r.absent.length && toLive) notes.push({ text: `Settings that can't move to Ableton: ${some(r.absent, 5)}`, kind: 'warn' });
@@ -1122,7 +1123,7 @@ async function sendProject(it) {
   try {
     const batch = await sendParts(it, parts);
     const { id } = await post('/api/submit_project', { batch, filename: it.name, title: it.title.trim(), pick: it.pick,
-      save_to: $('psaveTo').value.trim(), zip: $('psaveAs').value === 'zip' ? '1' : '', samples: $('psamples').value });
+      save_to: $('psaveTo').value.trim(), zip: [['fl', 'psaveFl'], ['live', 'psaveLive']].filter(([, id]) => $(id).value === 'zip').map(([to]) => to).join(), samples: $('psamples').value });
     it.jobId = id; it.status = 'queued';
   } catch (e) {
     it.status = 'error: ' + e.message;

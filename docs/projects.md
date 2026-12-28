@@ -4,13 +4,14 @@
 
 1. Drop a project from either program. PostProcess works out the direction.
 2. Click **Convert**.
-3. Click **Open in Live** or **Open in FL Studio**.
+3. For Ableton, click **Open in Live**. For FL Studio, choose **File → Open** in FL and pick the zip.
 
-The result goes to your Downloads folder unless you type another one. An earlier conversion is never overwritten.
+The result goes to your Downloads folder unless you type another one. An earlier conversion is never overwritten. FL Studio projects are
+saved as a zip and Ableton projects as a folder. You can change both under **Save**.
 
 - **What didn't carry over** is listed track by track in `Conversion report.md`, inside the project.
 - **Missing samples?** List your kit folders under **Also look in these folders**, then click **Look for the samples again**.
-- **Got an Ableton zip?** Extract it before you open it. From inside the zip, Live can't find the samples.
+- **Zips:** FL opens them as they are. Extract an Ableton zip before you open it, or Live can't find the samples.
 
 ## FL to Ableton
 
