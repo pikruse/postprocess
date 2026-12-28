@@ -1194,24 +1194,26 @@ const LOOK = {
   Looperator: 'Click the name of the preset at the top to see them',
   'Effectrix 2': 'Click the name of the preset at the top to see them',
   ZENOLOGY: "Restart your music program if ZENOLOGY was open",
-  Nexus: "They're under User presets",
+  Nexus: "They're under User in Nexus, with a folder for each pack. Not there yet? Restart your music program if Nexus was open",
 };
 function presetNotes(it) {
   const r = it.status === 'done' && it.result;
   if (!r) return [];
   const notes = [], places = r.places || [], added = places.filter(p => p.added), fl = added.filter(p => !p.own), away = fl.filter(p => !p.here);
-  if (r.refused) notes.push({ text: `The ShaperBox presets weren't added: ${r.refused}`, kind: 'warn' });
+  for (const [title, why] of Object.entries(r.refused || {})) notes.push({ text: `The ${title} presets weren't added: ${why}`, kind: 'warn' });
   for (const p of added.filter(p => p.own)) notes.push({ text: `${p.title}: ${plural(p.added, p.title === 'ZENOLOGY' ? 'bank' : 'preset')}, for every program. ${LOOK[p.title] || `Look in ${p.title}'s preset browser`}` });
   if (fl.length) notes.push({ text: `FL Studio: ${some(fl.map(p => `${p.added} ${p.title}`), 5)}. ${fl.some(p => !/^(Mixer|Channel) presets$/.test(p.title)) ? 'Open the plugin there and right-click the preset arrows at the top of its window, or look under Plugin presets in the browser' : 'Look for them in the browser'}. Not there yet? Restart FL Studio` });
   if (away.length) notes.push({ text: `FL Studio hasn't found ${away.length === 1 ? 'this plugin' : 'these plugins'} on this computer: ${some(away.map(p => p.title), 5)}. The presets only work with ${away.length === 1 ? 'it' : 'them'} installed` });
-  if (r.to === 'library' && !r.added && !r.refused) notes.push({ text: `You already had ${r.had === 1 ? 'it' : 'all of them'}` });
+  const allHad = r.had && !r.added && !r.silent && !Object.keys(r.refused || {}).length;
+  if (allHad) notes.push({ text: `You already had ${r.had === 1 ? 'it' : 'all of them'}` });
+  else if (r.had) notes.push({ text: `${plural(r.had, 'preset')} ${r.had === 1 ? 'was' : 'were'} already there` });
   if (r.to === 'fxb') notes.push({ text: "In the separate Gross Beat plugin, click the menu in the bar at the bottom and choose Load VST preset/bank. FL Studio can't open these: choose Where they belong for that" });
   if (r.gross) notes.push({ text: `${plural(r.gross, 'Gross Beat preset')} left out. To use ${r.gross === 1 ? 'it' : 'them'}, choose something else under "Presets go" and add this again` });
   if (r.other && r.to === 'fxb') notes.push({ text: `${plural(r.other, 'file')} for other plugins left out` });
   else if (r.other && Object.keys(r.other).length) notes.push({ text: `Nowhere to put these on this computer: ${some(Object.entries(r.other).map(([k, n]) => `${n} ${k}`), 5)}`, kind: 'warn' });
   if (r.closed && r.closed.length) notes.push({ text: `macOS doesn't let PostProcess into ${r.closed.join(' and ')}. Allow it in System Settings, Privacy & Security, Files and Folders, and add this again`, kind: 'warn' });
-  if (r.had && r.added) notes.push({ text: `${plural(r.had, 'preset')} ${r.had === 1 ? 'was' : 'were'} already there` });
   if (r.repeats) notes.push({ text: `${plural(r.repeats, 'repeat')} left out` });
+  if (r.silent) notes.push({ text: `${plural(r.silent, 'Nexus preset')} left out: ${r.silent === 1 ? 'it makes' : 'they make'} no sound with the expansions you have` });
   if (r.bad.length) notes.push({ text: `${r.to === 'fxb' || r.to === 'library' ? 'Damaged, so it can\'t be used' : 'No ShaperBox preset inside'}: ${some(r.bad)}`, kind: 'warn' });
   return notes;
 }
