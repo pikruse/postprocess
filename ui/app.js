@@ -61,7 +61,7 @@ window.addEventListener('error', e => say('Page error: ' + e.message, true));
 let accounts = { youtube: { state: 'setup' }, beatstars: { state: 'out' }, buffer: {} };
 const ACCOUNTS = {
   youtube: { name: 'YouTube', connect: 'Sign in to YouTube', on: 'Signed in', leave: 'Sign out', waiting: 'Waiting for you in the browser', again: 'Open the page again' },
-  beatstars: { name: 'BeatStars', connect: 'Connect BeatStars', on: 'Connected', leave: 'Disconnect', waiting: 'Waiting for you in the Chrome window. It closes by itself' },
+  beatstars: { name: 'BeatStars', connect: 'Connect BeatStars', on: 'Connected', leave: 'Disconnect', waiting: 'Log in to BeatStars in the Chrome window, and leave it open. It closes by itself once you\'re in', again: 'Show the window' },
   buffer: { name: 'Buffer', connect: 'Connect Buffer', on: 'Connected', leave: 'Disconnect' },       // with a key, in Settings
 };
 function setAccounts(now) {
@@ -98,7 +98,7 @@ async function account(path, what) {
 // Signs in if that's needed, and waits for it. false: it didn't happen, and the page says why
 async function signIn(what) {
   if (accounts[what].state !== 'waiting') await account('sign_in', what);
-  say(what === 'youtube' ? 'Sign in to YouTube in your browser. PostProcess goes on when you\'re done' : 'Log in to BeatStars in the Chrome window. PostProcess goes on when you\'re done');
+  say(what === 'youtube' ? 'Sign in to YouTube in your browser. PostProcess goes on when you\'re done' : 'Log in to BeatStars in the Chrome window, and leave it open. PostProcess goes on when you\'re in');
   while (accounts[what].state === 'waiting') await new Promise(ok => setTimeout(ok, 300));
   if (accounts[what].state === 'in') { say(`${ACCOUNTS[what].name} is connected`); return true; }
   say(accounts[what].problem || `You're not signed in to ${ACCOUNTS[what].name}, so nothing was started`, true);
@@ -595,9 +595,13 @@ function blockedBy(list, problems) {
   return true;
 }
 
-// Signing in comes before the first render, while you're still here. YouTube's can have run out since last time
+// Signing in comes before the first render, while you're still here. It can have run out since last time
 async function ready(what) {
-  if (what === 'youtube') await account('youtube/check', what);
+  if (accounts[what].state === 'in') {
+    say(`Checking your ${ACCOUNTS[what].name} login`);
+    await account(what + '/check', what);
+    say('');
+  }
   return accounts[what].state === 'in' || signIn(what);
 }
 

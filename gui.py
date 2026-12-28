@@ -694,6 +694,8 @@ def _accounts():
 def _look_in():
     """At the start: a sign-in may have ended since last time, and the page should say so before you need it.
     BeatStars has to wait for the next upload, because asking takes a whole Chrome."""
+    from beatstars_uploader import tidy
+    tidy()
     if os.path.exists(app.AUTH / "token.json"):
         _check_youtube()
     if app.settings()["buffer_key"]:
@@ -714,6 +716,18 @@ def _check_youtube():
     return _accounts()
 
 
+def _check_beatstars():
+    """The same for BeatStars. Asking takes a hidden Chrome and some seconds, so only right before an upload."""
+    from beatstars_uploader import BeatStarsLoginRequired, check
+    try:
+        check(log=_log)
+    except BeatStarsLoginRequired as e:
+        _sign_in_problem["beatstars"] = str(e)
+    except Exception as e:             # offline, for example: the upload tries again
+        _log(f"  Couldn't check the BeatStars login: {e}")
+    return _accounts()
+
+
 def _sign_in(what):
     """Start signing in. If that's going on already, only show YouTube's page again."""
     with _lock:
@@ -725,6 +739,8 @@ def _sign_in(what):
             going["thread"].start()
         elif going["url"]:
             system.open_url(going["url"])
+        elif going.get("show"):
+            threading.Thread(target=going["show"], daemon=True).start()
     return _accounts()
 
 
@@ -736,7 +752,7 @@ def _signing(what, going):
             sign_in(log=_log, should_stop=going["stop"].is_set, opened=lambda url: going.update(url=url))
         else:
             from beatstars_uploader import login
-            login(log=_log, should_stop=going["stop"].is_set)
+            login(log=_log, should_stop=going["stop"].is_set, opened=lambda show: going.update(show=show))
     except Exception as e:
         if not going["stop"].is_set():
             problem = str(e)
@@ -1041,6 +1057,7 @@ class Handler(BaseHTTPRequestHandler):
                   "/api/sign_in": lambda q, size: _sign_in(_account(q)), "/api/sign_out": lambda q, size: _sign_out(_account(q, "youtube", "beatstars", "buffer")),
                   "/api/sign_in/cancel": lambda q, size: _stop_signing_in(_account(q)) or _accounts(),
                   "/api/youtube/check": lambda q, size: _check_youtube(),
+                  "/api/beatstars/check": lambda q, size: _check_beatstars(),
                   "/api/page": lambda q, size: _save_page(self._body(size), old="old" in q),
                   "/api/settings": lambda q, size: _save_settings(self._body(size)),
                   "/api/youtube_client": lambda q, size: _save_youtube_client(self._body(size))}.get(parsed.path)

@@ -34,6 +34,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from http.client import HTTPException
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
@@ -41,9 +42,11 @@ from src import app
 from src.system import MAC, QUIET, WINDOWS
 
 PROFILE = str(app.AUTH / "beatstars-profile")
-# Studio's login lives in a *session* cookie that Chrome drops on close, so we
-# save the cookies ourselves after login / each upload and restore them.
+# Part of Studio's login can be in *session* cookies, which Chrome drops on close, so we keep the
+# cookies ourselves. The file is only there while they hold a login, as far as we know.
 STATE = os.path.join(os.path.dirname(PROFILE), "beatstars-cookies.json")
+LOGIN_COOKIE = re.compile(r"(?i)token$|session|auth")          # access_token and refresh_token, today
+STILL_GOOD = 12 * 3600                                         # no need to ask Studio again this soon
 STUDIO = "https://studio.beatstars.com"
 TRACKS = f"{STUDIO}/content/tracks/uploaded"
 SHOP = "www.beatstars.com"
@@ -202,11 +205,7 @@ def _launch(p, hidden):
         ctx = p.chromium.launch_persistent_context(
             PROFILE, channel="chrome", headless=False, args=["--window-size=1400,950"],
             viewport={"width": 1400, "height": 950})
-    try:
-        with open(STATE) as f:
-            ctx.add_cookies(json.load(f))
-    except (OSError, ValueError):
-        pass
+    _restore_login(ctx)
     return ctx
 
 
@@ -277,16 +276,82 @@ def _close_browser(browser):
         _kill_profile_chrome()
 
 
-def _save_cookies(ctx):
+def _login_in(cookies):
+    """The ones that say who you are, if they haven't run out."""
+    return [c for c in cookies if "beatstars" in c["domain"] and LOGIN_COOKIE.search(c["name"]) and c["value"]
+            and not 0 <= c["expires"] < time.time()]
+
+
+def _kept_cookies():
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def _save_login(ctx):
     cookies = [c for c in ctx.cookies() if "beatstars" in c["domain"]]
-    fd = os.open(STATE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        json.dump(cookies, f)
+    if _login_in(cookies):
+        app.write_private(STATE, json.dumps(cookies))
+    else:
+        _forget_login()
+
+
+def _restore_login(ctx):
+    """Put back what Chrome dropped. Never over newer cookies: BeatStars renews a login now and then, and the
+    old one stops working."""
+    key = lambda c: (c["name"], c["domain"], c["path"])
+    there = {key(c): c["expires"] for c in ctx.cookies()}
+    ours = [c for c in _kept_cookies() if c["expires"] > there.get(key(c), -2) and not 0 <= c["expires"] < time.time()]
+    try:
+        ctx.add_cookies(ours)
+    except Exception:                            # Studio then asks for a login
+        pass
 
 
 def connected():
-    """Did you log in, as far as we know? BeatStars can still have ended it: an upload finds that out."""
-    return os.path.exists(STATE)
+    """Are you logged in, as far as we know? BeatStars can still have ended it: check() finds that out."""
+    return bool(_login_in(_kept_cookies()))
+
+
+def tidy():
+    """Older versions could keep cookies without a login in them, and then said you were connected."""
+    if os.path.exists(STATE) and not connected():
+        _forget_login()
+
+
+def check(log=print):
+    """Is the login still good? Asks Studio in a hidden Chrome, unless it said so not long ago.
+    Raises BeatStarsLoginRequired when you have to log in again."""
+    if not connected():
+        _forget_login()
+        raise BeatStarsLoginRequired("BeatStars needs you to log in again")
+    if time.time() - os.path.getmtime(STATE) < STILL_GOOD or not _profile_lock.acquire(blocking=False):
+        return                                   # not free: a beat is going there right now, and finds out by itself
+    try:
+        log("  Checking your BeatStars login")
+        if not _look_in_studio():
+            _forget_login()
+            raise BeatStarsLoginRequired("BeatStars ended your last login. Log in again")
+    finally:
+        _profile_lock.release()
+
+
+def _look_in_studio():
+    """Open Studio out of sight. If you're logged in, keep the login."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        ctx = _launch(p, hidden=True)
+        try:
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            page.goto(TRACKS, wait_until="domcontentloaded")
+            if not _logged_in(page):
+                return False
+            _save_login(ctx)
+            return connected()
+        finally:
+            _close(ctx)
 
 
 def disconnect():
@@ -313,7 +378,7 @@ def _in_studio(url):
 
 def _logged_in(page, seconds=20):
     """Studio shows its own address for a moment before it sends you to the login, so wait for its Create Track
-    button. If that never comes but the address stays, assume BeatStars renamed the button."""
+    button. If that never comes but the address stays, BeatStars may have renamed the button: go by the cookies."""
     button = page.locator("button:has-text('Create Track')").first
     for _ in range(seconds * 2):
         if not _in_studio(page.url):
@@ -321,7 +386,7 @@ def _logged_in(page, seconds=20):
         if button.is_visible():
             return True
         page.wait_for_timeout(500)
-    return _in_studio(page.url)
+    return _in_studio(page.url) and bool(_login_in(page.context.cookies()))
 
 
 def _close_popups(page):
@@ -466,14 +531,26 @@ def _master_needs_file(page):
 
 # ── Public API ───────────────────────────────────────────────
 
-def _tabs(port):
+def _tabs(port, what="url"):
     """The addresses Chrome has open. Just a look from outside: nothing touches the pages."""
     with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as r:
-        return [t["url"] for t in json.load(r) if t["type"] == "page"]
+        return [t[what] for t in json.load(r) if t["type"] == "page"]
 
 
-def login(log=print, should_stop=None, timeout_s=1200):
-    """Open Chrome on BeatStars' login and wait until you're in. Raises when it doesn't work out."""
+def _show(port):
+    """Bring the login window to the front."""
+    try:
+        for tab in _tabs(port, "id")[:1]:
+            urlopen(f"http://127.0.0.1:{port}/json/activate/{tab}", timeout=5).close()
+    except (OSError, ValueError, HTTPException):
+        pass
+
+
+def login(log=print, should_stop=None, opened=None, timeout_s=1200):
+    """Open Chrome on BeatStars' login and wait until you're in. Raises when it doesn't work out.
+
+    opened: called with a function that brings the window to the front, in case it got lost.
+    """
     if not _profile_lock.acquire(timeout=1):
         raise BeatStarsError("A beat is going to BeatStars right now. Try again when that's done")
     try:
@@ -481,70 +558,107 @@ def login(log=print, should_stop=None, timeout_s=1200):
         port = _free_port()
         _start_chrome([f"--remote-debugging-port={port}", "--window-size=1100,900", TRACKS], front=True)
         log("  Log in to BeatStars in the Chrome window that just opened")
+        if opened:
+            opened(lambda: _show(port))
         try:
-            _wait_for_login(port, should_stop or (lambda: False), timeout_s)
+            _wait_for_login(port, should_stop or (lambda: False), timeout_s, log)
         finally:
             if _chrome_running():
                 _kill_profile_chrome()
+        if not connected():
+            raise BeatStarsError("You logged in, but BeatStars changed how it keeps a login. Update PostProcess, or report it if there's no update")
         log("  BeatStars connected")
         return True
     finally:
         _profile_lock.release()
 
 
-def _wait_for_login(port, should_stop, timeout_s):
-    start, opened, moved_on, studio_since = time.monotonic(), False, 0.0, None
+def _wait_for_login(port, should_stop, timeout_s, log):
+    start = time.monotonic()
+    opened = past_login = False            # did Chrome ever show a window, and did that ever get past the login?
+    away = studio_since = None
+    looked = 0.0
     while time.monotonic() - start < timeout_s:
         if should_stop():
             raise BeatStarsCancelled("login cancelled")
         time.sleep(0.5)
         try:
             tabs = _tabs(port)
-        except (OSError, ValueError):              # Chrome is still starting, or gone
-            if opened or time.monotonic() - start > 30:
-                raise BeatStarsLoginRequired("The Chrome window was closed before BeatStars was connected" if opened
-                                             else "Chrome didn't start. Try again") from None
-            continue
-        opened = opened or bool(tabs)
-        if opened and not tabs:                    # on a Mac, Chrome keeps running without windows
-            raise BeatStarsLoginRequired("The Chrome window was closed before BeatStars was connected")
+        except (OSError, ValueError, HTTPException):        # Chrome is still starting, busy for a moment, or gone
+            tabs = None
+        now = time.monotonic()
+        if not tabs:
+            away = away or now
+            # Once says nothing: Chrome can be busy, or between two windows. On a Mac it keeps running without any
+            if now - away < (30 if not opened or tabs is None and _chrome_running() else 3):
+                continue
+            if not opened:
+                raise BeatStarsLoginRequired("Chrome didn't start. Try again")
+            if _closed_after_login(port, past_login, log):
+                return
+            raise BeatStarsLoginRequired("The Chrome window was closed before you were logged in. Try again, and leave it open: it closes by itself")
+        opened, away = True, None
         if any(_in_studio(url) for url in tabs):
-            studio_since = studio_since or time.monotonic()
-            if time.monotonic() - studio_since > 1.5 and _keep_login(port):      # not just passing through to the login
+            studio_since = studio_since or now
+            past_login = past_login or now - studio_since > 1.5             # not just passing through to the login
+            if now - studio_since > 1.5 and _keep_login(port):
                 return
             continue
         studio_since = None
         # Some logins end on www.beatstars.com. Studio has to be opened once for them to count there. Not while
         # a tab is still on the login page: that would pull it away while you're typing.
-        if time.monotonic() - moved_on > 15 and any(urlparse(url).netloc == SHOP for url in tabs) \
-                and not any("oauth" in url for url in tabs):
-            moved_on = time.monotonic()
+        if now - looked > 5 and any(urlparse(url).netloc == SHOP for url in tabs) and not any("oauth" in url for url in tabs):
+            looked, past_login = now, True
             _open_studio(port)
     raise BeatStarsLoginRequired("Nobody logged in to BeatStars for a while. Try again")
 
 
 def _keep_login(port):
-    """If Studio is really open, keep its cookies and close Chrome."""
+    """If you're really logged in, keep the login and close Chrome."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:                   # leaving this lets go of Chrome without closing it
         try:
             browser = _connect(p, port, seconds=5)
             ctx = browser.contexts[0]
-            if not any(_in_studio(page.url) and _logged_in(page) for page in ctx.pages):
+            page = next((page for page in ctx.pages if _in_studio(page.url) and _logged_in(page)), None)
+            if not page:
                 return False
-            ctx.pages[0].wait_for_timeout(1000)    # its last cookies
-            _save_cookies(ctx)
+            page.wait_for_timeout(1000)            # its last cookies
+            _save_login(ctx)
         except Exception:                          # the window was closed, or its page changed, while we looked
             return False
         _close_browser(browser)
         return True
 
 
+def _closed_after_login(port, past_login, log):
+    """You closed the window yourself. That's fine if you had just logged in, and only Studio knows."""
+    from playwright.sync_api import sync_playwright
+    try:
+        if _chrome_running():                      # a Mac's Chrome goes on without a window, so its cookies are there
+            with sync_playwright() as p:
+                browser = _connect(p, port, seconds=5)
+                _save_login(browser.contexts[0])
+                _close_browser(browser)
+        if past_login or connected():
+            log("  The window was closed. Checking whether you're logged in")
+            if _look_in_studio():
+                return True
+    except Exception as e:
+        log(f"  Couldn't check: {e}")
+    _forget_login()
+    return False
+
+
 def _open_studio(port):
+    """You're on www.beatstars.com. If that's because you just logged in, go on to Studio."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         try:
-            _connect(p, port, seconds=5).contexts[0].pages[-1].goto(TRACKS, wait_until="commit")
+            ctx = _connect(p, port, seconds=5).contexts[0]
+            page = next(page for page in ctx.pages if urlparse(page.url).netloc == SHOP)
+            if _login_in(ctx.cookies()):
+                page.goto(TRACKS, wait_until="commit")
         except Exception:                          # closed meanwhile; the next look finds out
             pass
 
@@ -578,13 +692,14 @@ def upload_track(audio_path, title, bpm=None, key=None, visibility="public",
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             page.set_default_timeout(30000)
             track_num = None
-            published = False
+            published = inside = False
             try:
                 page.goto(TRACKS, wait_until="domcontentloaded")
                 page.wait_for_timeout(4000)
                 if not _logged_in(page):
                     _forget_login()
                     raise BeatStarsLoginRequired()
+                inside = True
                 _close_popups(page)
                 check_stop()
 
@@ -673,7 +788,6 @@ def upload_track(audio_path, title, bpm=None, key=None, visibility="public",
                         raise BeatStarsError("Publish didn't go through (a required field may be empty)")
                 published = True
                 log(f"  BeatStars: published {url}")
-                _save_cookies(ctx)          # keep the session fresh
                 return url
             except BeatStarsLoginRequired:
                 raise
@@ -692,6 +806,11 @@ def upload_track(audio_path, title, bpm=None, key=None, visibility="public",
                                      f"{str(e).splitlines()[0][:200]}"
                                      + (f" (screenshot: {shot})" if shot else "")) from e
             finally:
+                if inside:                  # BeatStars may have renewed the login, also when the upload failed
+                    try:
+                        _save_login(ctx)
+                    except Exception:       # Chrome is gone. What we have still counts
+                        pass
                 _close(ctx)
     finally:
         if tmpdir:
