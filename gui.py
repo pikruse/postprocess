@@ -18,7 +18,7 @@ Projects: an Ableton Live project becomes an FL Studio one, or the other way aro
 src/daw/convert.py). Also its own queue.
 
 Presets: ShaperBox presets go into ShaperBox's library, or become another kind of preset file (see
-src/shaperbox.py). They share the projects' queue, because both take seconds.
+src/shaperbox.py). Gross Beat's become banks (src/grossbeat.py). They share the projects' queue, because both take seconds.
 """
 
 import argparse
@@ -622,15 +622,24 @@ def _project_worker():
                 system.notify(f"✗ {job['title']} failed: {_friendly(e)}")
 
 
+def _presets(job, **how):
+    from src import grossbeat, shaperbox
+    if job["to"] != "fxb":
+        try:
+            return shaperbox.run(job["source"], job["title"], kind=job["to"], **how)
+        except shaperbox.OnlyGrossBeat:            # then there's only one thing to do with them
+            pass
+    return grossbeat.run(job["source"], job["title"], **how)
+
+
 def _do_presets(job_id, job):
-    from src import shaperbox
     doing, stopping = "saving" if job["to"] else "adding", _stopper(job_id)
     _set_status(job_id, doing)
     try:
-        result = shaperbox.run(job["source"], job["title"], kind=job["to"], save_to=job["save_to"], log=_log, should_stop=stopping,
-                               progress=lambda f: _set_status(job_id, f"{doing} {int(f * 100)}%"))
+        result = _presets(job, save_to=job["save_to"], log=_log, should_stop=stopping,
+                          progress=lambda f: _set_status(job_id, f"{doing} {int(f * 100)}%"))
         _let_go(job_id, "done", url=result["output"], result=result)
-        system.notify(f"✓ {job['title']} {'saved as .' + job['to'] if job['to'] else 'added to ShaperBox'}")
+        system.notify(f"✓ {job['title']} {'added to ShaperBox' if result['to'] == 'library' else 'saved as .' + result['to']}")
     except Exception as e:
         if stopping():
             _let_go(job_id, "cancelled")
@@ -813,7 +822,7 @@ def _save_settings(body):
 
 def _save_page(body, old):
     try:
-        new = {k: v for k, v in json.loads(body).items() if k in ("opts", "channels", "mode", "reel-opts", "project-opts")}
+        new = {k: v for k, v in json.loads(body).items() if k in ("opts", "channels", "mode", "reel-opts", "project-opts", "preset-opts")}
     except (ValueError, AttributeError):
         _bad("couldn't read those choices")
     if not old:
@@ -1215,7 +1224,7 @@ class Handler(BaseHTTPRequestHandler):
             "source": source,
             "filename": filename,
             "title": title,
-            "to": q["to"] if q.get("to") in ("fxp", "vstpreset") else None,        # None: into ShaperBox's library
+            "to": q["to"] if q.get("to") in ("fxp", "vstpreset", "fxb") else None,        # None: into ShaperBox's library
             "save_to": self._save_folder(q),
             "status": "queued",
             "url": None,

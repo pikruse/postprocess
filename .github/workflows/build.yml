@@ -54,6 +54,8 @@ jobs:
           python -c "import os,sys; v=open('/tmp/newest').read().split('\n')[-2].split()[0]; sys.exit(tuple(map(int,v.split('.')[:2])) > tuple(map(int,os.environ['MIN_MACOS'].split('.'))) and f'needs macOS {v}')"
       - name: Add presets to a made-up ShaperBox library
         run: python packaging/shaperbox_check.py
+      - name: Turn made-up Gross Beat presets into banks
+        run: python packaging/grossbeat_check.py
       - name: Click through a beat in the window
         run: python packaging/window_check.py
       - name: Install it
@@ -100,6 +102,8 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
       - name: Add presets to a made-up ShaperBox library
         run: python packaging/shaperbox_check.py
+      - name: Turn made-up Gross Beat presets into banks
+        run: python packaging/grossbeat_check.py
       - name: Click through a beat in the window
         run: python packaging/window_check.py
       - name: Install it
