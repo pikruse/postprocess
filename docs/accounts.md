@@ -37,7 +37,11 @@ PostProcess comes back to the front when you're signed in.
 
 1. Install [Google Chrome](https://www.google.com/chrome/) if you don't have it.
 2. Click **Connect BeatStars** at the top of the window. A Chrome window opens.
-3. Log in there. The window closes by itself when you're connected.
+3. Log in there, and leave the window open. It closes by itself once BeatStars Studio has let you in, and PostProcess says **Connected**.
+
+Can't find the window? Click **Show the window** in PostProcess.
+
+You usually only do this once. Before an upload, PostProcess checks that BeatStars still knows you, and opens the login if it doesn't.
 
 To use another account, click **Disconnect** in the **Beats** tab first.
 

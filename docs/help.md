@@ -12,6 +12,9 @@
 
 ## BeatStars
 
+- **"The Chrome window was closed before you were logged in":** click **Connect BeatStars** again, and leave the window open after you
+  log in. It closes by itself.
+- **It said Connected, but uploads failed:** older versions could say that too early. [Update](install.md#update), then log in once more.
 - **"BeatStars needs you to log in again":** click **Connect BeatStars**, then **Retry** on the beat. The video isn't rendered again.
 - **An upload fails:** BeatStars may have changed its site. There's a screenshot next to the log. Please
   [report it](https://github.com/pikruse/postprocess/issues).
