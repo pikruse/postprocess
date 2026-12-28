@@ -248,6 +248,14 @@
   <form id="settingsForm">
     <h2 id="settingsTitle">Settings</h2>
     <section>
+      <h3 id="themeTitle">Appearance</h3>
+      <div id="themes" role="radiogroup" aria-labelledby="themeTitle">
+        <label><input type="radio" name="theme" value="system"><span>Follow system</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      </div>
+    </section>
+    <section>
       <h3>You</h3>
       <label class="f">Producer name<input name="producer" autocomplete="off" placeholder="The credit when a file name has none"></label>
       <div class="pair">

@@ -11,6 +11,7 @@ from src import app, system
 
 WEBVIEW2 = "https://developer.microsoft.com/microsoft-edge/webview2/consumer/"
 _window = None
+_theme = "system"
 
 
 def available():
@@ -25,6 +26,32 @@ def available():
                                      "opens when you close this message. Install it, then open PostProcess again.", app.NAME, 0x30)
     system.open_url(WEBVIEW2)
     return False
+
+
+def set_theme(theme):
+    """light, dark or system. The page has its own colors, this is for the title bar and the file picker."""
+    global _theme
+    if theme == _theme:
+        return
+    _theme = theme
+    if system.MAC:                                             # for the whole app. The page then hears it from WebKit too
+        import AppKit
+        name = {"light": AppKit.NSAppearanceNameAqua, "dark": AppKit.NSAppearanceNameDarkAqua}.get(theme)
+        look, program = name and AppKit.NSAppearance.appearanceNamed_(name), AppKit.NSApplication.sharedApplication()
+        if threading.current_thread() is threading.main_thread():
+            program.setAppearance_(look)
+        else:
+            from PyObjCTools import AppHelper
+            AppHelper.callAfter(program.setAppearance_, look)
+    elif system.WINDOWS:                                       # pywebview only knows how to follow the system
+        from webview.platforms import winforms
+        winforms.BrowserView.BrowserForm.is_dark_theme = lambda form: is_dark()
+        if _window and _window.native:
+            _window.native.update_title_bar_theme()
+
+
+def is_dark():
+    return _theme == "dark" or _theme != "light" and system.dark_mode()
 
 
 def show():

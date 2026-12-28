@@ -27,6 +27,7 @@
 
 - **The window doesn't open:** look at the end of the log, listed below.
 - **"macOS blocked access":** turn the folder on for PostProcess in **System Settings → Privacy & Security → Files and Folders**.
+- **Light or dark:** the window follows your computer. **Settings → Appearance** keeps it one way.
 - **A converted project misses samples:** see [Ableton ↔ FL](projects.md).
 
 Still stuck? [Open an issue](https://github.com/pikruse/postprocess/issues) and paste the end of the log. Check it first for names or links
