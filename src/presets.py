@@ -36,6 +36,7 @@ KINDS = {".fst", ".fxp", ".fxb", ".vstpreset", ".serumpreset", ".h2p", ".spf2", 
 # Presets that only their own program or plugin can import. They're counted, so nobody wonders where they went
 OTHER = {".prt_omn": "Omnisphere", ".svz": "ZENOLOGY (.svz)", ".sbf": "Spire before 1.5", ".spf": "Spire before 1.5", ".vital": "Vital",
          ".phaseplant": "Phase Plant", ".adg": "Ableton Live racks", ".adv": "Ableton Live devices", ".aupreset": "Audio Units", ".nksf": "Komplete Kontrol"}
+BANK_SOUND = 23168                          # the size of a sound in ZENOLOGY's newest banks
 TOO_LARGE = 64 << 20                        # the largest real ones are a few MB
 ADDED = DATA / "presets.json"               # what was added, for undo
 BATCHES = 50
@@ -104,8 +105,8 @@ class Place:
             with contextlib.suppress(OSError, ValueError):
                 if kind == ".fst" and self.title not in ("Mixer presets", "Channel presets"):
                     found.update(_key(p.state) for p in fst.read(f.read_bytes())[1])
-                elif f.stat().st_size in sizes:
-                    found.add(_key(_body(kind, f.read_bytes())))
+                elif kind == ".bin" or f.stat().st_size in sizes:       # ZENOLOGY rewrites its banks
+                    found |= _keys(kind, f.read_bytes())
         return found
 
     def write(self, name, kind, data, pack):
@@ -117,7 +118,7 @@ class Place:
         f = free_path(folder, name, {".sbl": ".sbL", ".serumpreset": ".SerumPreset"}.get(kind, kind))
         files = [(f, data)]
         if kind == ".bin":                  # ZENOLOGY keeps the stars you give in a file next to each bank
-            files.append((f.with_suffix(".fzi"), b"KoaFziFile00001 PG-ZNLGY" + bytes(8 * _sounds(data))))
+            files.append((f.with_suffix(".fzi"), b"KoaFziFile00001 PG-ZNLGY" + bytes(8 * len(_sounds(data)))))
         for path, blob in files:
             path.write_bytes(blob)
         return [path for path, _ in files], made
@@ -253,16 +254,33 @@ def _u_he(text):
 
 
 def _sounds(bank):
-    """How many sounds a ZENOLOGY bank has."""
+    """The sounds in a ZENOLOGY bank."""
     try:
-        return (len(zlib.decompressobj().decompress(bank[96:], TOO_LARGE)) - 32) // 23168
-    except zlib.error:
+        data = zlib.decompressobj().decompress(bank[96:], TOO_LARGE)
+        start, size, count = struct.unpack_from("<III", data, 4)
+    except (zlib.error, struct.error):
         raise ValueError("the file is damaged") from None
+    if size < 32 or not count or len(data) < start + size * count:
+        raise ValueError("the file is damaged")
+    return [data[at:at + size] for at in range(start, start + size * count, size)]
 
 
 def _body(kind, blob):
-    """The part of a file that makes it the same preset. The header of an .fxp has the name in it."""
+    """The part of a file that makes it the same preset. The header of an .fxp has the name in it. In a ZENOLOGY bank it's the sounds without
+    the stars you gave them, and of an older bank only their names: ZENOLOGY turns those into its newest kind, where all the rest is different."""
+    if kind == ".bin":
+        sounds = _sounds(blob)
+        return b"".join(s[:4] + s[5:] for s in sounds) if len(sounds[0]) == BANK_SOUND else _names(sounds)
     return blob[60:] if kind == ".fxp" and blob[8:12] == b"FPCh" else blob
+
+
+def _names(sounds):
+    return b"".join(s[16:32] for s in sounds)
+
+
+def _keys(kind, blob):
+    """Everything this file could have been before the plugin rewrote it."""
+    return {_key(_body(kind, blob))} | ({_key(_names(_sounds(blob)))} if kind == ".bin" else set())
 
 
 def _key(data):
@@ -337,7 +355,7 @@ def read(name, kind, blob, places):
         ".sbl": ("Looperator", words > 2 and struct.unpack_from("<I", blob)[0] == words),
         ".sbe2": ("Effectrix 2", bool(blob)),
         ".impreset": ("autochroma", b"<preset" in blob),
-        ".bin": ("ZENOLOGY", kind == ".bin" and _sounds(blob) > 0)}[kind]
+        ".bin": ("ZENOLOGY", kind == ".bin" and bool(_sounds(blob)))}[kind]
     if not fine:
         raise ValueError("the file is damaged" if blob else "the file is empty")
     yield library, [Option(places.library(library), kind, blob)], False
@@ -553,7 +571,7 @@ def add(found, chosen, title, log=print, progress=lambda f: None, should_stop=la
     finally:
         asked.close()
     nexus.remember(played, silent)
-    batch = {"title": title, "when": time.time(), "files": [[str(f), _key(f.read_bytes())] for f in written], "made": [str(f) for f in made],
+    batch = {"title": title, "when": time.time(), "files": [[str(f), _key(_body(f.suffix, f.read_bytes()))] for f in written], "made": [str(f) for f in made],
              "shaperbox": bool(boxes) and "ShaperBox" not in refused, "bookmarks": lines}
     if written or batch["shaperbox"]:
         write_private(ADDED, json.dumps([*_history(), batch][-BATCHES:]))
@@ -637,12 +655,15 @@ def undo():
     same, kept = [], 0
     for f, key in batch["files"]:
         try:
-            if _key(Path(f).read_bytes()) == key:
+            kind, blob = Path(f).suffix.lower(), Path(f).read_bytes()
+            if key in _keys(kind, blob) | {_key(blob)} or kind == ".fzi" and str(Path(f).with_suffix(".bin")) in same:
                 same.append(f)
             else:
                 kept += 1
         except FileNotFoundError:
             pass
+        except ValueError:
+            kept += 1
     _remove(same, batch["made"])
     nexus.unbookmark(batch.get("bookmarks", []))
     write_private(ADDED, json.dumps(past[:-1]))

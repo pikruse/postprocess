@@ -2,9 +2,11 @@
 """Nexus presets that were saved in FL Studio, as presets in Nexus itself.
 
 Only Nexus can read what it writes, so Nexus does the work: this starts the one on this computer, without a window, gives it the state from
-the .fst and asks for the preset. It also plays a few notes. A preset for an expansion that isn't installed makes no sound, so it's left out.
+the .fst and asks for the preset. It also plays a few notes. A preset whose sounds aren't installed is silent, or makes Nexus crash. Which
+one it is depends on what the same Nexus had loaded before: many only crash a new one, so each preset is played in a new one. Neither kind
+is added.
 
-A plugin can crash or hang, so this happens in a process of its own (serve). Presets hands it one preset after the other.
+So this happens in a process of its own (serve), which may crash or hang. Presets hands it one preset after the other.
 
 Nexus lists the files in its "User presets" folder, but no folders in there. Its own way to make folders is bookmarks: a line for each preset
 in bookmarks.csv, with the name of the folder in front. So a pack is a folder of bookmarks. Nexus reads that file when it starts.
@@ -228,7 +230,7 @@ def _named(name, inside):
 _pointer, _int, _long, _float = c.c_void_p, c.c_int32, c.c_ssize_t, c.c_float
 _dispatch = c.CFUNCTYPE(_long, _pointer, _int, _int, _long, _pointer, _float)
 _process = c.CFUNCTYPE(None, _pointer, _pointer, _pointer, _int)
-OPEN, NAME, SET_RATE, SET_BLOCK, SWITCH, GET_CHUNK, SET_CHUNK, EVENTS = 0, 5, 10, 11, 12, 23, 24, 25
+OPEN, CLOSE, NAME, SET_RATE, SET_BLOCK, SWITCH, GET_CHUNK, SET_CHUNK, EVENTS = 0, 1, 5, 10, 11, 12, 23, 24, 25
 BANK, PRESET = 0, 1                         # what a chunk is. FL saves banks
 
 
@@ -254,111 +256,104 @@ def _host(effect, what, index, value, pointer, number):
     return {1: 2400, 16: RATE, 17: BLOCK}.get(what, 0)          # the VST version, the sample rate and the block size
 
 
-class _Plugin:
+class _Program:
+    """The plugin's code, loaded once."""
+
     def __init__(self, path):
         c.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
-        objc, send = c.CDLL("/usr/lib/libobjc.A.dylib"), c.CFUNCTYPE(_pointer, _pointer, _pointer, _long)
+        objc = c.CDLL("/usr/lib/libobjc.A.dylib")
         objc.objc_getClass.restype = objc.sel_registerName.restype = _pointer
-        send = send(("objc_msgSend", objc))
+        send = c.CFUNCTYPE(_pointer, _pointer, _pointer, _long)(("objc_msgSend", objc))
         app = send(objc.objc_getClass(b"NSApplication"), objc.sel_registerName(b"sharedApplication"), 0)
         send(app, objc.sel_registerName(b"setActivationPolicy:"), 2)        # not in the Dock, and never in front
         self.loop = c.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
         self.loop.CFRunLoopRunInMode.argtypes = [_pointer, c.c_double, c.c_bool]
         self.mode = _pointer.in_dll(self.loop, "kCFRunLoopDefaultMode")
-        main = c.CDLL(f"{path}/Contents/MacOS/Nexus").VSTPluginMain
-        main.restype, main.argtypes = c.POINTER(_Effect), [_dispatch]
-        self.address = main(_host)
-        self.effect = self.address.contents
-        self.tell(OPEN)
-        self.tell(SET_RATE, number=RATE)
-        self.tell(SET_BLOCK, value=BLOCK)
-        self.tell(SWITCH, value=1)
-        self.wait(0.5)
-        self.empty = self.get()
-        self.buffers = [(c.c_float * BLOCK)() for _ in range(self.effect.inputs + self.effect.outputs)]
-        spots = [c.addressof(b) for b in self.buffers]
-        self.inputs = (_pointer * max(1, self.effect.inputs))(*spots[:self.effect.inputs])
-        self.outputs = (_pointer * self.effect.outputs)(*spots[self.effect.inputs:])
-
-    def tell(self, what, index=0, value=0, pointer=None, number=0.0):
-        return self.effect.dispatch(c.cast(self.address, _pointer), what, index, value, pointer, number)
+        self.main = c.CDLL(f"{path}/Contents/MacOS/Nexus").VSTPluginMain
+        self.main.restype, self.main.argtypes = c.POINTER(_Effect), [_dispatch]
 
     def wait(self, seconds):
         """Nexus loads in the background, and needs a running program for it."""
         self.loop.CFRunLoopRunInMode(self.mode, seconds, False)
 
-    def get(self):
+    def load(self, chunk, kind):
+        return _Loaded(self, chunk, kind)
+
+
+class _Loaded:
+    """A new Nexus with one preset in it."""
+
+    def __init__(self, program, chunk, kind):
+        self.wait, self.address = program.wait, program.main(_host)
+        self.effect = self.address.contents
+        self.tell(OPEN)
+        self.tell(SET_RATE, number=RATE)
+        self.tell(SET_BLOCK, value=BLOCK)
+        self.tell(SWITCH, value=1)
+        self.wait(0.05)
+        data = c.create_string_buffer(chunk, len(chunk))
+        self.tell(SET_CHUNK, kind, len(chunk), c.cast(data, _pointer))
+        self.wait(0.1)
+        text = c.create_string_buffer(256)
+        self.tell(NAME, pointer=c.cast(text, _pointer))
+        self.name, self.version = text.value.decode("utf-8", "replace"), self.effect.version
+
+    def tell(self, what, index=0, value=0, pointer=None, number=0.0):
+        return self.effect.dispatch(c.cast(self.address, _pointer), what, index, value, pointer, number)
+
+    def preset(self):
         spot = _pointer()
         size = self.tell(GET_CHUNK, PRESET, 0, c.cast(c.byref(spot), _pointer))
         return c.string_at(spot, size) if size > 0 and spot.value else b""
 
-    def set(self, chunk, kind, seconds=0.2):
-        data = c.create_string_buffer(chunk, len(chunk))
-        self.tell(SET_CHUNK, kind, len(chunk), c.cast(data, _pointer))
-        self.wait(seconds)
+    def plays(self):
+        """Does it make a sound? It stops at the first one."""
+        buffers = [(c.c_float * BLOCK)() for _ in range(self.effect.inputs + self.effect.outputs)]
+        spots = [c.addressof(b) for b in buffers]
+        inputs = (_pointer * max(1, self.effect.inputs))(*spots[:self.effect.inputs])
+        outputs = (_pointer * self.effect.outputs)(*spots[self.effect.inputs:])
+        for note in NOTES:
+            self._key(note, True)
+            for n in range(BLOCKS):
+                if n == BLOCKS * 2 // 3:
+                    self._key(note, False)
+                self.effect.process(c.cast(self.address, _pointer), c.cast(inputs, _pointer), c.cast(outputs, _pointer), BLOCK)
+                if max(max(map(abs, b)) for b in buffers[self.effect.inputs:][:2]) > QUIET:
+                    return True
+                if n % 20 == 0:
+                    self.wait(0.005)
+        return False
 
-    @property
-    def name(self):
-        text = c.create_string_buffer(256)
-        self.tell(NAME, pointer=c.cast(text, _pointer))
-        return text.value.decode("utf-8", "replace")
-
-    def key(self, note, down):
+    def _key(self, note, down):
         midi = _Note(type=1, size=c.sizeof(_Note), midi=(0x90 if down else 0x80, note, 100, 0))
         events = _Events(count=1)
         events.events[0] = c.pointer(midi)
         self.tell(EVENTS, pointer=c.cast(c.byref(events), _pointer))
 
-    def loud(self):
-        """Is there a sound in the next block?"""
-        self.effect.process(c.cast(self.address, _pointer), c.cast(self.inputs, _pointer), c.cast(self.outputs, _pointer), BLOCK)
-        return max(max(map(abs, b)) for b in self.buffers[self.effect.inputs:][:2]) > QUIET
-
-    def plays(self):
-        """Does what's loaded make a sound? It stops at the first one, and leaves an empty and quiet Nexus."""
-        heard = any(self.hears(note) for note in NOTES)
-        self.hush()
-        return heard
-
-    def hears(self, note):
-        self.key(note, True)
-        for n in range(BLOCKS):
-            if n == BLOCKS * 2 // 3:
-                self.key(note, False)
-            if self.loud():
-                self.key(note, False)
-                return True
-            if n % 20 == 0:
-                self.wait(0.005)
-        return False
-
-    def hush(self):
-        """Otherwise a note that still sounds would go on with the next preset."""
+    def close(self):
         self.tell(SWITCH, value=0)
-        self.tell(SWITCH, value=1)
-        self.set(self.empty, PRESET, 0.05)
-        quiet = 0
-        for _ in range(10 * BLOCKS):
-            quiet = 0 if self.loud() else quiet + 1
-            if quiet == 10:
-                break
+        self.tell(CLOSE)
 
-    def convert(self, chunk):
-        """First what it is, as soon as it's loaded: playing it may be the end. Then whether it plays, and the preset. The preset is loaded
-        again and played to be sure, and it's empty if that doesn't work."""
-        self.set(chunk, BANK if b" Bank" in chunk[:16] else PRESET)
-        tries = [self.get()]
-        yield json.dumps({"name": self.name, "version": self.effect.version}).encode()
-        plays = self.plays()
-        yield b"yes" if plays else b""
-        if chunk.startswith(b"NEXUS2 Bank"):        # now and then Nexus can't read what it made of these, but can read them as they are
-            tries.append(b"NEXUS2 Preset\0\0\0" + chunk[16:])
-        for made in tries if plays else []:
-            self.set(made, PRESET)
-            if made != self.empty and self.plays():
-                yield made
-                return
-        yield b""
+
+def convert(program, chunk):
+    """First what it is, as soon as it's loaded: playing it may be the end. Then whether it plays, and the preset. The preset is loaded again
+    and played to be sure, and it's empty if that doesn't work."""
+    one = program.load(chunk, BANK if b" Bank" in chunk[:16] else PRESET)
+    tries = [one.preset()]
+    yield json.dumps({"name": one.name, "version": one.version}).encode()
+    plays = one.plays()
+    one.close()
+    yield b"yes" if plays else b""
+    if chunk.startswith(b"NEXUS2 Bank"):            # now and then Nexus can't read what it made of these, but can read them as they are
+        tries.append(b"NEXUS2 Preset\0\0\0" + chunk[16:])
+    for made in tries if plays else []:
+        again = program.load(made, PRESET)
+        fine = again.name == one.name and again.plays()     # what it can't read leaves it with the preset it starts with
+        again.close()
+        if fine:
+            yield made
+            return
+    yield b""
 
 
 def serve(path):
@@ -372,13 +367,14 @@ def serve(path):
         answers.write(struct.pack("<I", len(data)) + data)
         answers.flush()
 
-    nexus = _Plugin(path)
+    program = _Program(path)
+    program.load(b"", PRESET).close()       # the first one takes longer, and says whether it works at all
     system_calls = c.CDLL(None)
     for problem in (signal.SIGSEGV, signal.SIGBUS, signal.SIGILL, signal.SIGFPE, signal.SIGABRT):       # end without macOS' message about a crash
         system_calls.signal(c.c_int(problem), system_calls._exit)
     answer(b"ready")
     while len(head := states.read(4)) == 4:
-        for part in nexus.convert(states.read(*struct.unpack("<I", head))):
+        for part in convert(program, states.read(*struct.unpack("<I", head))):
             answer(part)
     os._exit(0)                             # without the plugin's own goodbye, which can hang
 
