@@ -59,7 +59,7 @@ main {
 /* ── The frame: composed like the videos ── */
 #frame {
   position: relative; overflow: hidden; border-radius: 4px; cursor: pointer; container-type: inline-size;
-  background: var(--f-bg); color: var(--f-ink); height: 208px; transition: color .3s;
+  background: var(--f-bg); color: var(--f-ink); height: 208px; transition: color .3s; touch-action: pan-y;
 }
 #frame.tall { height: min(calc(100vh - 176px), 56vw); min-height: 380px; }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; }

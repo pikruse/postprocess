@@ -1,5 +1,6 @@
 // The live frame: a small port of the sphere and sound rings in src/visualizer.py.
 // Scene.set({...}) says what it should look like; it eases there on its own.
+// While nothing is being worked on, the sphere can be grabbed and spun.
 const Scene = (() => {
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
@@ -37,9 +38,62 @@ const Scene = (() => {
   const RING_STEPS = 160;
   let cv, ctx, W = 0, H = 0, raf = 0, last = 0, shown = true;
   const want = { palette: null, heat: 0, open: 0, tall: true, bars: false, wave: null, progress: 0, bpm: null };
-  let pal = null, heat = 0, open = 0, punch = 0, spin = 0.4, clock = 0, sinceRing = 0, sinceKick = 0;
+  let pal = null, heat = 0, open = 0, punch = 0, clock = 0, sinceRing = 0, sinceKick = 0;
   let pos = { x: 0.63, y: 0.41, r: 0.24 };
   let rings = [];
+
+  // ── How the sphere is turned: rows of a rotation matrix. y points down and z at you ──
+  const around = ([x, y, z], a) => {           // a turn by a, about an axis of length 1
+    const c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+    return [[t * x * x + c, t * x * y - s * z, t * x * z + s * y], [t * x * y + s * z, t * y * y + c, t * y * z - s * x], [t * x * z - s * y, t * y * z + s * x, t * z * z + c]];
+  };
+  const times = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+  const AXIS = [0, Math.cos(0.32), Math.sin(0.32)];              // what it turns about by itself, tipped a little
+  let turn = times(around([1, 0, 0], 0.32), around([0, 1, 0], 0.4));
+  const rotate = (axis, a) => {
+    const [x, y] = times(around(axis, a), turn), unit = v => { const l = Math.hypot(...v); return v.map(n => n / l); };
+    const a0 = unit(x), d = a0[0] * y[0] + a0[1] * y[1] + a0[2] * y[2], b0 = unit(y.map((n, i) => n - d * a0[i]));     // or rounding adds up
+    turn = [a0, b0, [a0[1] * b0[2] - a0[2] * b0[1], a0[2] * b0[0] - a0[0] * b0[2], a0[0] * b0[1] - a0[1] * b0[0]]];
+  };
+  // Move the side facing you by x, y (in radii), as if it's pushed there
+  const push = (x, y) => { const l = Math.hypot(x, y); if (l > 1e-5) rotate([-y / l, x / l, 0], l); };
+
+  // ── Grabbing it ──
+  let held = null, mine = false, flick = [0, 0], loose = 0;     // held: where the hand is · flick: how fast it was let go, in radii a second
+  const speed = () => Math.hypot(...flick);
+  const spot = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const onSphere = e => {
+    const [x, y] = spot(e);
+    return !want.bars && !e.target.closest('button') && Math.hypot(x - pos.x * W, y - pos.y * H) < pos.r * H * 1.04;
+  };
+  function letGo(e) {
+    if (!held) return;
+    const [x, y] = spot(e), tap = Math.hypot(x - held.from[0], y - held.from[1]) < 4;
+    if (e.timeStamp - held.at > 90 || still.matches) flick = [0, 0];                  // it was held still first
+    if (tap) { const r = pos.r * H; flick = still.matches ? [0, 0] : [(x - pos.x * W) / r * 5, (y - pos.y * H) / r * 5]; }       // the side you press goes in
+    if (tap || speed() > 5) hit(tap ? 0.8 : Math.min(1, speed() / 12));
+    held = null; hover(e); wake();
+  }
+  const hover = e => { cv.parentElement.style.cursor = held ? 'grabbing' : onSphere(e) ? 'grab' : ''; };
+  function hands(frame) {
+    frame.addEventListener('pointerdown', e => {
+      mine = e.button === 0 && onSphere(e);
+      if (!mine) return;
+      e.preventDefault();                      // no text selected along the way
+      try { frame.setPointerCapture(e.pointerId); } catch (_) {}
+      const at = spot(e); held = { at: e.timeStamp, last: at, from: at }; flick = [0, 0]; hover(e); wake();
+    });
+    frame.addEventListener('pointermove', e => {
+      if (!held) return hover(e);
+      const [x, y] = spot(e), r = pos.r * H, dx = (x - held.last[0]) / r, dy = (y - held.last[1]) / r, dt = Math.max(4, e.timeStamp - held.at) / 1000;
+      push(dx, dy);
+      flick = mix(flick, [dx / dt, dy / dt], 0.45);
+      if (speed() > 16) flick = flick.map(v => v * 16 / speed());
+      held.last = [x, y]; held.at = e.timeStamp; wake();
+    });
+    frame.addEventListener('pointerup', letGo);
+    frame.addEventListener('pointercancel', e => { letGo(e); mine = false; });
+  }
 
   const target = () => !want.tall && W < 560 ? { x: 0.86, y: 0.28, r: 0.24 } : want.tall ? { x: 0.66, y: 0.42, r: 0.25 } : want.bars ? { x: 0.82, y: 0.38, r: 0.30 } : { x: 0.80, y: 0.46, r: 0.37 };
   const color = name => mix(pal.light[name], pal.dark[name], heat);
@@ -65,17 +119,20 @@ const Scene = (() => {
     const goal = target();
     for (const n in pos) pos[n] += (goal[n] - pos[n]) * (want.jump ? 1 : k);
     want.jump = false;
-    clock += dt; spin += dt * (0.16 + 0.22 * open);
+    clock += dt;
+    if (!held) { push(flick[0] * dt, flick[1] * dt); rotate(AXIS, dt * (0.16 + 0.22 * open)); }
+    flick = flick.map(v => v * Math.exp(-dt * (held ? 6 : 1.3)));
+    loose += (clamp((speed() - 3) / 16, 0, 0.55) - loose) * k;    // spun hard, the shell opens a little
     punch *= Math.exp(-dt * 6);
     if (open > 0.6 && want.bpm) {              // breathe at the beat's own tempo
       sinceKick += dt;
       const gap = 60 / want.bpm * (want.bpm > 110 ? 2 : 1);
       if (sinceKick > gap) { sinceKick %= gap; hit(0.7); }
     }
-    const speed = (0.5 + 1.1 * open) * dt;     // in sphere radii
-    rings.forEach(r => { r.r += speed; });
+    const wave = (0.5 + 1.1 * open) * dt;      // in sphere radii
+    rings.forEach(r => { r.r += wave; });
     rings = rings.filter(r => r.r < 8);
-    sinceRing += speed;
+    sinceRing += wave;
     if (sinceRing > 0.27) { sinceRing = 0; rings.push({ r: 1.18, bold: false, shape: ringShape() }); }
   }
   function hit(power = 1) {
@@ -124,14 +181,13 @@ const Scene = (() => {
   }
 
   function sphere(cx, cy, R) {
-    const cyw = Math.cos(spin), syw = Math.sin(spin), cp = Math.cos(0.32), sp = Math.sin(0.32);
-    const rot = ([x, y, z]) => { const a = cyw * x + syw * z, c = -syw * x + cyw * z; return [a, cp * y - sp * c, sp * y + cp * c]; };
-    const shrink = 1 - 0.105 * open;
+    const rot = ([x, y, z]) => turn.map(r => r[0] * x + r[1] * y + r[2] * z), apart = Math.max(open, loose);
+    const shrink = 1 - 0.105 * apart;
     ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(0.6, R * 0.005);
     const lo = color('lo'), md = color('mid'), hi = color('hi'), rimC = color('rim'), core = color('core');
     const out = FACES.map(f => {
       const n = rot(f.n), level = 0.45 + 0.4 * Math.sin(clock * 2.6 + f.rand * 40);
-      const crack = open * (0.05 + 0.22 * punch * f.rand + 0.30 * level * f.rand * f.rand);
+      const crack = apart * (0.05 + 0.22 * punch * f.rand + 0.30 * level * f.rand * f.rand);
       const c = rot(f.c.map((x, i) => x + f.n[i] * crack));
       const pts = f.tri.map(v => { const p = rot(v); const x = p[0] * shrink + c[0], y = p[1] * shrink + c[1], z = p[2] * shrink + c[2];
                                    const k = 4.2 / (4.2 - z); return [cx + x * k * R, cy + y * k * R]; });
@@ -140,21 +196,21 @@ const Scene = (() => {
       const s = clamp(0.10 + (0.60 - 0.16 * heat) * lam + 0.16 * level * (0.35 + 0.65 * lam) + (0.18 + 0.12 * heat) * Math.pow(lam, 7));
       let col = s < 0.5 ? mix(lo, md, s * 2) : mix(md, hi, s * 2 - 1);
       col = mix(col, rimC, rim * (0.12 + 0.38 * heat));
-      if (back) { const g = 0.10 + (0.30 + 0.25 * punch) * open; col = col.map((v, i) => v * 0.35 + core[i] * g); }
+      if (back) { const g = 0.10 + (0.30 + 0.25 * punch) * apart; col = col.map((v, i) => v * 0.35 + core[i] * g); }
       return { z: c[2], pts, col, back };
     }).sort((a, b) => a.z - b.z);
-    let lit = open < 0.03;
+    let lit = apart < 0.03;
     for (const f of out) {
-      if (f.back && open < 0.03) continue;
+      if (f.back && apart < 0.03) continue;
       if (!lit && !f.back) {
         lit = true;
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * (0.98 + 0.14 * punch));
-        g.addColorStop(0, css(core, open)); g.addColorStop(0.55, css(core, 0.85 * open)); g.addColorStop(1, css(core, 0));
+        g.addColorStop(0, css(core, apart)); g.addColorStop(0.55, css(core, 0.85 * apart)); g.addColorStop(1, css(core, 0));
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.14, 0, 7); ctx.fill();
       }
       ctx.fillStyle = css(f.col);
       ctx.beginPath(); f.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = css(mix(f.col, hi, 0.32 * (1 - open))); ctx.stroke();       // fine, even seams while it's closed
+      ctx.strokeStyle = css(mix(f.col, hi, 0.32 * (1 - apart))); ctx.stroke();       // fine, even seams while it's closed
     }
   }
 
@@ -162,7 +218,7 @@ const Scene = (() => {
     raf = 0;
     if (!want.palette || !shown || !W) return;
     if (still.matches) { step(0.01); draw(); return; }
-    if (now - last >= 31) { step(Math.min(0.1, (now - last) / 1000)); last = now; draw(); }   // ~30 fps is plenty
+    if (now - last >= (held || speed() > 0.5 ? 15 : 31)) { step(Math.min(0.1, (now - last) / 1000)); last = now; draw(); }   // ~30 fps is plenty, except under your hand
     wake();
   }
   const wake = () => { if (!raf) raf = requestAnimationFrame(tick); };
@@ -179,8 +235,15 @@ const Scene = (() => {
       }).observe(cv);
       new IntersectionObserver(e => { shown = e[0].isIntersecting; wake(); }).observe(cv);
       for (let r = 1.3; r < 3.4; r += 0.27) rings.push({ r, bold: false, shape: null });
+      hands(cv.parentElement);
     },
-    set(o) { if ('tall' in o && o.tall !== want.tall) o.jump = true; Object.assign(want, o); wake(); },
+    set(o) {
+      if ('tall' in o && o.tall !== want.tall) o.jump = true;
+      Object.assign(want, o);
+      if (want.bars) { held = null; flick = [0, 0]; cv.parentElement.style.cursor = ''; }        // it's at work
+      wake();
+    },
     hit() { hit(1); wake(); },
+    touched() { const was = mine; mine = false; return was; },     // was this click on the sphere?
   };
 })();

@@ -1418,7 +1418,8 @@ async function addDrop(data) {
 for (const id of ['file', 'rfile', 'pfile', 'sfile']) $(id).onchange = () => { addAny($(id).files); $(id).value = ''; };
 const browse = () => $(MODES[mode].input).click();
 $('browseFolder').onclick = e => { e.stopPropagation(); $('pfolder').click(); };
-$('frame').onclick = browse;                             // the button inside bubbles up to here
+// The button inside bubbles up to here. The sphere is for spinning
+$('frame').onclick = e => { if (e.target.closest('button') || !Scene.touched()) browse(); };
 $('addMore').onclick = browse;
 
 let dragDepth = 0;
