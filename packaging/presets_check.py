@@ -25,19 +25,23 @@ NEXUS_STAND_IN = """import os, sys
 sys.path.insert(0, %r)
 from src import nexus
 
-class Plugin(nexus._Plugin):
-    empty, name, effect = b"empty", "LD Inside", type("", (), {"version": 7})
-
+class Program:
     def __init__(self, path):
         assert "broken" not in path
 
-    def set(self, chunk, kind):
-        self.now = chunk
+    def load(self, chunk, kind):
+        return Loaded(chunk)
+
+class Loaded:
+    version = 7
+
+    def __init__(self, chunk):
+        self.now, self.name = chunk, "LD Saw Init" if b"can't read" in chunk else "LD Inside"
         if b"stop loading" in chunk:
             os.abort()
 
-    def get(self):
-        return b"NEXUS5 Preset\\0\\0\\0" + (b"silent" if b"unreadable" in self.now else self.now[16:])
+    def preset(self):
+        return b"NEXUS5 Preset\\0\\0\\0" + (b"can't read" if b"odd" in self.now else self.now[16:])
 
     def plays(self):
         print("Nexus prints this")
@@ -45,7 +49,10 @@ class Plugin(nexus._Plugin):
             os.abort()
         return b"silent" not in self.now
 
-nexus._Plugin = Plugin
+    def close(self):
+        pass
+
+nexus._Program = Program
 nexus.serve(sys.argv[1])
 """
 HIVE, SERUM, NEXUS = "D39D5B69D6AF42FA1234567868495645", "56535458667358736572756D00000000", "ABCDEF019182FAEB726546584E455855"
@@ -90,8 +97,10 @@ def old_spire(count):
     return b"sbf" + struct.pack(f"<I{count}fI", count, *[n / 1000 for n in range(count)], 0) + bytes(277 + 4 * count) + b"\0"
 
 
-def bank(sounds, mark=b"a"):
-    return b"SVZa" + bytes(92) + zlib.compress(mark * 32 + bytes(23168 * sounds))
+def bank(names, size=presets.BANK_SOUND, stars=0):
+    """A ZENOLOGY bank. An older one has another size, and other values for the same sounds."""
+    sounds = b"".join((bytes([1, 0, 0, 0, stars]) + bytes(11) + name.encode().ljust(16)).ljust(size, bytes([size % 251])) for name in names)
+    return b"SVZa" + bytes(92) + zlib.compress(struct.pack("<4sIIIIIII", b"SVDx", 32, size, len(names), 2, 0, 0, 0) + sounds)
 
 
 def settings(home, music):
@@ -165,7 +174,7 @@ def nexus_check(tmp, quiet):
     own.write_bytes(b'"Mine/Factory/LD One"\r\n"Mine/Factory/LD Two"')
     state = lambda text, version=b"NEXUS2 Bank": version.ljust(16, b"\0") + text
     for name, chunk, how in (("One", state(b"one"), {}), ("LD Two", state(b"two", b"NEXUS3 Bank") + bytes(8) + b"JUCEPrivateData\0Bypass" + bytes(8) + b"JUCEPrivateData", {"vst3": NEXUS, "form": 1}),
-                             ("Odd", state(b"unreadable"), {}), ("Odd new", state(b"unreadable", b"NEXUS4.5 Bank"), {}), ("No sound", state(b"silent"), {}),
+                             ("Odd", state(b"odd"), {}), ("Odd new", state(b"odd", b"NEXUS4.5 Bank"), {}), ("No sound", state(b"silent"), {}),
                              ("Stops", state(b"stop loading"), {}), ("Stops later", state(b"stop playing"), {})):
         (kit / f"{name}.fst").write_bytes(save(wrapped("Nexus", chunk, **{"vst2": "NEXU", **how} if not how else how)))
     (kit / "File.fxp").write_bytes(presets._fxp("f", b"NEXU", state(b"file", b"NEXUS3 Preset")))
@@ -175,7 +184,7 @@ def nexus_check(tmp, quiet):
     assert {f.name for f in there.iterdir()} == {"LD One.fxp", "LD Two.fxp", "LD Odd.fxp", "LD File.fxp"}, list(there.iterdir())
     made = (there / "LD Two.fxp").read_bytes()
     assert made[60:] == state(b"two", b"NEXUS5 Preset") and struct.unpack(">I", made[4:8])[0] == len(made) - 8 and made[8:28] == b"FPCh\0\0\0\1NEXU\0\0\0\7" + bytes(4)
-    assert (there / "LD Odd.fxp").read_bytes()[60:] == state(b"unreadable", b"NEXUS2 Preset")
+    assert (there / "LD Odd.fxp").read_bytes()[60:] == state(b"odd", b"NEXUS2 Preset")
     mine = b'"Mine/Factory/LD One"\r\n"Mine/Factory/LD Two"\n'
     assert own.read_bytes() == mine + "".join(f'"Pack é/User presets/LD {n}"\n' for n in ("File", "Two", "Odd", "One")).encode(), own.read_bytes()
 
@@ -223,7 +232,7 @@ def main():
                 "Kit A/Spire 1.0.fst": save(wrapped("Spire_x64_v1.0.16", old_spire(714), "Spir")), "Kit A/Spire 1.1.fst": save(wrapped("Spire-1.1", old_spire(722), "Spr2")),
                 "Kit A/Spire VST3.fst": save((fst.WRAPPER, struct.pack("<I", 11) + join([(54, b"Spire"), (53, struct.pack("<I", 1) + join([(2, spire("b")), (3, bytes(2904))]))]))),
                 "Kit A/Native.spf2": b'{"parameters": {}}', "Kit A/Loop.sbL": sbl, "Kit A/Effectrix.sbe2": b"effectrix", "Kit A/Chroma.impreset": b"<?xml?><preset name='x'/>",
-                "Kit A/Bank.bin": bank(3), "Kit A/firmware.bin": b"not a bank", "Kit A/Nexus.fst": save(wrapped("reFX Nexus", b"NEXUS2 Bank", "NEXU")),
+                "Kit A/Bank.bin": bank("abc"), "Kit A/Old bank.bin": bank("de", 24096), "Kit A/firmware.bin": b"not a bank", "Kit A/Nexus.fst": save(wrapped("reFX Nexus", b"NEXUS2 Bank", "NEXU")),
                 "Kit A/Nexus.fxp": presets._fxp("n", b"NEXU", b"nexus"), "Kit A/Sylenth.fxp": presets._fxp("s", b"Syl1", b"sylenth"),
                 "Presets/Sytrus.fst": save(("Sytrus", b"sytrus")), "Presets/Reverb.fst": save(("Fruity Reeverb 2", b"reverb"), synth=False),
                 "Presets/Purity.fst": save(wrapped("Purity", b"purity", "Puri")), "Presets/Trick.fst": save(wrapped("../../../Trick", b"trick", "Trck")),
@@ -262,7 +271,7 @@ def main():
             serum2: {"Kit A/Native.fxp", "Kit A/New.SerumPreset", "Kit A/One.fxp", "Kit A/VST3.fxp", "Zipped kit/Zipped.fxp"},
             libraries / "u-he/Hive": {"Kit A/Hive.h2p"}, libraries / "u-he/Diva": {"Kit A/Diva.h2p"}, libraries / "Spire": {f"Kit A/{name}.spf2" for name in ("Native", "Spire", "Spire VST3", "Spire 1.0", "Spire 1.1")},
             libraries / "Looperator": {"Kit A/Loop.sbL"}, libraries / "Effectrix 2": {"Kit A/Effectrix.sbe2"}, libraries / "autochroma": {"Kit A/Chroma.impreset"},
-            libraries / "ZENOLOGY": {"Bank.bin", "Bank.fzi"},
+            libraries / "ZENOLOGY": {"Bank.bin", "Bank.fzi", "Old bank.bin", "Old bank.fzi"},
             fl: {f"{lists}/Generators/Fruity Wrapper - Serum/Kit A/Two inside.fst", f"{lists}/Generators/Fruity Wrapper - Spire-1.5/Kit A/Odd Spire.fst",
                  f"{lists}/Generators/Fruity Wrapper - Nexus/Kit A/Nexus.fst", f"{lists}/VST/Nexus/Kit A/Nexus.fxp", f"{lists}/VST/Plugin Syl1/Kit A/Sylenth.fxp",
                  f"{lists}/Generators/Sytrus/kits é/Sytrus.fst", f"{lists}/Generators/Sytrus/Zipped kit/Out.fst", f"{lists}/Effects/Fruity Reeverb 2/kits é/Reverb.fst",
@@ -286,7 +295,7 @@ def main():
             assert {f for f in tmp.rglob("*")} == before
         r = presets.add(found, found.presets, "Kits", **quiet)
         assert there() == want, {k: (v ^ there()[k]) for k, v in want.items() if v != there()[k]}
-        assert r["added"] == len(found.presets) == 33 and not r["bad"] and not r["refused"] and shaperbox_check.rows() == [("Shaper", 59, "time,compressor")], r
+        assert r["added"] == len(found.presets) == 34 and not r["bad"] and not r["refused"] and shaperbox_check.rows() == [("Shaper", 59, "time,compressor")], r
 
         # The files are what the plugins write themselves
         a = serum2 / "Kit A"
@@ -305,7 +314,10 @@ def main():
             blob = f.read_bytes()
             assert blob[8] == fst.PLUGIN and [i for i, _ in events(blob)] == [199, 159, 28, 201, 212, 155, 213] and len(fst.read(blob)[1]) == 1, f
 
-        # Again: it has them all, also under other names and when only a header is different
+        # Again: it has them all, also under other names and when only a header is different. ZENOLOGY rewrites its banks, with your stars in them
+        for name, now in (("Bank", bank("abc", stars=3)), ("Old bank", bank("de"))):
+            (libraries / f"ZENOLOGY/{name}.bin").write_bytes(now)
+            (libraries / f"ZENOLOGY/{name}.fzi").write_bytes(b"KoaFziFile00001 PG-ZNLGY\3")
         found = presets.scan(kits, "kits é", packs=True)
         assert all(p.had for p in found.presets), [p.name for p in found.presets if not p.had]
         (one / "Renamed").mkdir(parents=True)
@@ -314,12 +326,12 @@ def main():
         assert (r["added"], r["had"], r["places"][0]["title"], r["output"]) == (0, 1, "Serum 2", None) and presets.last_added()["title"] == "Kits", r
 
         # Undo takes out what it put in, unless it has changed since
-        assert presets.last_added()["count"] == 33
+        assert presets.last_added()["count"] == 34
         (a / "One.fxp").write_bytes(b"worked on"); (a / "Mine.fxp").write_bytes(b"mine")
         open_now.append("FL Studio")
         assert "Close FL Studio" in refused(presets.undo) and (a / "Native.fxp").exists()
         open_now.clear()
-        assert presets.undo() == (32, 1) and presets.last_added() is None and "nothing to undo" in refused(presets.undo)
+        assert presets.undo() == (33, 1) and presets.last_added() is None and "nothing to undo" in refused(presets.undo)
         left = {f for f in tmp.rglob("*") if f.is_file()} - before
         assert {f for f in left if "kept" not in f.parts} == {a / "One.fxp", a / "Mine.fxp", one / "Renamed/Another name.fst"}, left
         (a / "One.fxp").unlink()
