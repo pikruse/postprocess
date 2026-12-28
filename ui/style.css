@@ -1,13 +1,13 @@
 /* Colours are set from the chosen video scheme by applyTheme() in app.js:
-   the calm (light) or drop (dark) half of src/palette.py, following the system
-   appearance. --f-* are the same roles inside the live frame. */
+   the calm (light) or drop (dark) half of src/palette.py, whichever Settings
+   asks for. --f-* are the same roles inside the live frame. */
 @font-face { font-family: Oxanium; font-weight: 400; src: url(/ui/Oxanium-Regular.ttf); }
 @font-face { font-family: Oxanium; font-weight: 500; src: url(/ui/Oxanium-Medium.ttf); }
 @font-face { font-family: Oxanium; font-weight: 600; src: url(/ui/Oxanium-SemiBold.ttf); }
 @font-face { font-family: Oxanium; font-weight: 700; src: url(/ui/Oxanium-Bold.ttf); }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #fdf5f5; --ink: #210808; --line: #d22d2d; --on-line: #fff;
   --f-ink: var(--ink); --f-line: var(--line); --f-bg: var(--bg);
   --soft: color-mix(in srgb, var(--ink) 66%, var(--bg));
@@ -16,7 +16,7 @@
   --field: color-mix(in srgb, #fff 62%, var(--bg));
   --bad: #b3261e; --warn: #7a5200; --good: #17713a;
 }
-@media (prefers-color-scheme: dark) { :root { --bad: #ff9d8f; --warn: #f0c060; --good: #6fd696; --field: color-mix(in srgb, var(--ink) 7%, var(--bg)); } }
+:root.dark { color-scheme: dark; --bad: #ff9d8f; --warn: #f0c060; --good: #6fd696; --field: color-mix(in srgb, var(--ink) 7%, var(--bg)); }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -217,6 +217,13 @@ h4.name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: now
   font: 12px/1.6 ui-monospace, "SF Mono", monospace; }
 
 /* ── Settings ── */
+#themes { display: grid; grid-template-columns: repeat(3, 1fr); }
+#themes label { position: relative; text-align: center; cursor: pointer; }
+#themes input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+#themes span { display: block; padding: 7px 8px; border: 1px solid var(--edge); margin-left: -1px; }
+#themes label:first-child span { border-radius: 3px 0 0 3px; margin-left: 0; } #themes label:last-child span { border-radius: 0 3px 3px 0; }
+#themes input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
+#themes input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 body:not(.noYouTube) .noYt, .noYouTube .yt { display: none !important; }
 .noYouTube #beatsMode section.yt + section:not(.yt):nth-child(2) { border-top: 0; padding-top: 0; }
 dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px 28px; border: 1px solid var(--edge); border-radius: 4px; background: var(--bg); color: var(--ink); }

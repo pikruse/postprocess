@@ -34,6 +34,14 @@ def use_it(gui, window, problems):
         js = window._window.evaluate_js
         js(ADD_BEAT)
         until("the beat and its waveform show", lambda: js("items.length === 1 && !!items[0].wave"))
+        for theme in ("light", "dark"):
+            js(f"openSettings(); document.querySelector('#themes input[value={theme}]').click(); settingsForm.requestSubmit()")
+            until(f"{theme} mode is kept", lambda: (gui.app.page_choices().get("opts") or {}).get("theme") == theme and not js("settings.open"), 30)
+            assert js("document.documentElement.classList.contains('dark')") == (theme == "dark"), f"the page isn't {theme}"
+            if window.system.MAC:                       # the whole app is, title bar included, so WebKit says so too
+                until(f"the window is {theme} too", lambda: js("systemDark.matches") == (theme == "dark"), 10)
+            elif window.system.WINDOWS:
+                assert window._window.native.is_dark_theme() == (theme == "dark"), f"the title bar isn't {theme}"
         js("document.querySelector('#schemes input[value=ocean]').click(); document.getElementById('skip').checked = true; document.getElementById('start').click()")
         until("it renders", lambda: js("items[0].status").startswith("rendering"))
         assert gui.app.page_choices()["opts"]["scheme"] == "ocean", "the page's choices aren't kept"

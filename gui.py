@@ -818,11 +818,17 @@ def _save_page(body, old):
         _bad("couldn't read those choices")
     if not old:
         app.save_page_choices(new)
+        if _window:
+            _window.set_theme(_theme())
     elif new and not app.page_choices():               # from the browser: only if nothing was chosen here yet
         app.save_page_choices(new)
         if _window:
             _window.reload()
     return {"ok": True}
+
+
+def _theme():
+    return (app.page_choices().get("opts") or {}).get("theme", "system")
 
 
 def _save_youtube_client(body):
@@ -1478,8 +1484,9 @@ def main():
 
     if _window:
         _ask_browser_for_old_choices(url)
+        _window.set_theme(_theme())
         light, dark = build_palette(COLOR_SCHEMES["ember"])["bg"]
-        _window.run(url, "#%02x%02x%02x" % tuple(ints(dark if system.dark_mode() else light)), stop=_shut_down,
+        _window.run(url, "#%02x%02x%02x" % tuple(ints(dark if _window.is_dark() else light)), stop=_shut_down,
                     busy=lambda: not _stop.is_set() and _busy_count(), ready=_ready.set)
     else:
         for sig in (signal.SIGTERM, signal.SIGINT):

@@ -127,7 +127,9 @@ function remember(key, ids, onChange) {
 
 // ═══════════════ Theme and frame ═══════════════
 const DEFAULT_SCHEME = 'ember';
-const darkMode = matchMedia('(prefers-color-scheme: dark)');
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let theme = store.get('opts').theme || 'system';   // or light, dark
+const isDark = () => theme === 'system' ? systemDark.matches : theme === 'dark';
 let scheme = store.get('opts').scheme || '';       // '' = random
 if (!PALETTES[scheme]) scheme = '';
 let dragging = false;
@@ -206,7 +208,8 @@ function updateFrame() {
   if (now) setBars($('frameBars'), now);
 
   const pal = PALETTES[(now && now.scheme) || scheme] || PALETTES[DEFAULT_SCHEME];
-  const page = darkMode.matches ? pal.dark : pal.light, hot = darkMode.matches || !!now || dragging;
+  const dark = isDark(), page = dark ? pal.dark : pal.light, hot = dark || !!now || dragging;
+  document.documentElement.classList.toggle('dark', dark);
   const inFrame = hot ? pal.dark : pal.light, root = document.documentElement.style;
   const vars = { bg: rgb(page.bg), ink: rgb(page.text), line: rgb(page.line), 'on-line': onColor(page.line),
                  'f-bg': rgb(inFrame.bg), 'f-ink': rgb(inFrame.text), 'f-line': rgb(inFrame.line) };
@@ -216,7 +219,13 @@ function updateFrame() {
               progress: now ? (progressOf(now) || 0) / 100 : 0, bpm: now ? parseFloat(now.bpm) || 100 : null });
   updateButtons();
 }
-darkMode.addEventListener('change', updateFrame);
+systemDark.addEventListener('change', updateFrame);
+function setTheme(t) {
+  if (t === theme) return;
+  theme = t;
+  store.set('opts', Object.assign(store.get('opts'), { theme }));       // the app does the window's title bar
+  updateFrame();
+}
 
 function updateButtons() {
   const [nb, nr, np, ns] = [items, reels, projects, presets].map(l => l.filter(it => !it.jobId).length);
@@ -1232,11 +1241,16 @@ function openSettings(what) {                              // what: the account 
   if ($('settings').open) return form.elements.buffer_key.focus();
   for (const k of ['producer', 'instagram', 'tiktok', 'email', 'hashtags']) form.elements[k].value = me[k] || '';
   form.elements.buffer_key.value = ''; $('settingsNotice').textContent = '';
+  form.elements.theme.value = themeBefore = theme;
   $('settings').showModal();
   if (!what) return;
   form.querySelector(`[data-account=${what}]`).closest('section').scrollIntoView();
   if (what === 'buffer' && accounts.buffer.state !== 'in') form.elements.buffer_key.focus();
 }
+// Light or dark shows right away. Leaving without Save puts the old one back
+let themeBefore = theme;
+$('themes').onchange = () => setTheme(form.elements.theme.value);
+$('settings').onclose = () => setTheme(themeBefore);
 $('openSettings').onclick = () => openSettings();
 $('ytSetup').onclick = () => openSettings('youtube');
 $('settingsCancel').onclick = () => $('settings').close();
@@ -1250,7 +1264,7 @@ form.onsubmit = async e => {
   if (newKey) { save.disabled = true; $('settingsNotice').textContent = ''; save.textContent = 'Checking the key'; }
   try {
     showSettings(await post('/api/settings', {}, JSON.stringify(Object.fromEntries(new FormData(form)))));
-    form.elements.buffer_key.value = '';
+    form.elements.buffer_key.value = ''; themeBefore = theme;
     if (newKey) {
       channelsLoaded = false;
       await poll();
