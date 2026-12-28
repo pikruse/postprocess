@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -109,6 +110,36 @@ def warp_clip(als):
     new = new.replace('<IsWarped Value="false" />', '<IsWarped Value="true" />')
     assert new != clip
     als.write_bytes(gzip.compress(xml.replace(clip, new).encode("utf-8")))
+
+
+def port_taken(program, port):
+    """Another program has PostProcess's port, and says yes to everything. PostProcess should open next to it, once."""
+    from http.server import BaseHTTPRequestHandler
+    from src.system import LocalServer
+
+    class Other(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"ok": true}')
+        do_POST = do_GET
+
+        def log_message(self, *args):
+            pass
+
+    other = LocalServer(("127.0.0.1", port), Other)
+    threading.Thread(target=other.serve_forever, daemon=True).start()
+    start = [program, "--no-window", "--port", str(port)]
+    proc = subprocess.Popen(start)
+    app = App(f"http://127.0.0.1:{port + 1}")
+    app.wait_until_up(60)
+    assert "<title>PostProcess</title>" in app.get("/")
+    assert subprocess.run(start, timeout=60).returncode == 0 and proc.poll() is None
+    app.post("/api/quit")
+    assert proc.wait(40) == 0
+    other.shutdown()
+    other.server_close()
+    print("another program on its port: opens next to it, and only once")
 
 
 def main():
@@ -228,7 +259,9 @@ def main():
             time.sleep(1)
         else:
             sys.exit("its window is gone, but the program still runs")
-    print("quit cleanly\nALL FINE")
+    print("quit cleanly")
+    port_taken(a.start or a.app, a.port)
+    print("ALL FINE")
 
 
 if __name__ == "__main__":

@@ -35,6 +35,7 @@ import tempfile
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from urllib.request import Request, urlopen
@@ -1488,12 +1489,10 @@ def main():
         if stream:
             stream.reconfigure(errors="replace")
 
-    try:
-        _server = system.LocalServer(("127.0.0.1", args.port), Handler)
-    except OSError:
-        if _show_running(args.port):
-            return
-        _server = system.LocalServer(("127.0.0.1", 0), Handler)      # something else has that port
+    _server = _open_server(args.port)
+    if not _server:
+        print(f"{app.NAME} is open already", flush=True)
+        return
     url = f"http://127.0.0.1:{_server.server_port}"
     server = threading.Thread(target=_server.serve_forever, args=(0.1,), daemon=True)
     server.start()
@@ -1527,12 +1526,29 @@ def main():
     _shut_down()
 
 
+def _open_server(port):
+    """The server for the page, or None if PostProcess is open already. Another program can have the port. Then it's
+    one of the next few, so that opening PostProcess again finds it there, or else any port that's free."""
+    for p in range(port, port + 3):
+        try:
+            return system.LocalServer(("127.0.0.1", p), Handler)
+        except OSError:
+            if _show_running(p):
+                return None
+    return system.LocalServer(("127.0.0.1", 0), Handler)
+
+
 def _show_running(port):
-    """Is PostProcess open already? Then bring its window to the front."""
+    """Is it PostProcess that has this port? Then bring its window to the front. Its page says so: other programs
+    can answer anything to /api/show. Runout counts too, because its files can't be moved while it's open."""
+    here = f"http://127.0.0.1:{port}"
     try:
-        with urlopen(Request(f"http://127.0.0.1:{port}/api/show", method="POST"), timeout=3) as r:
+        with urlopen(here, timeout=3) as r:
+            if not re.search(rb"<title>(PostProcess|Runout)</title>", r.read(5000)):
+                return False
+        with urlopen(Request(here + "/api/show", method="POST"), timeout=3) as r:
             return r.status == 200
-    except OSError:
+    except (OSError, HTTPException):        # nobody answers, or it isn't a web page
         return False
 
 
