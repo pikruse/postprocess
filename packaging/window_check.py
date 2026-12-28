@@ -35,6 +35,9 @@ def use_it(gui, window, problems):
         if not gui.app.page_choices().get("opts"):       # nobody has used the app here yet
             until("the first open says welcome", lambda: js("document.getElementById('guide').open"), 20)
             js("document.getElementById('guideClose').click()")
+        js("document.querySelector('#accounts button:last-child').click()")
+        until("an account's button opens its settings", lambda: js("document.getElementById('settings').open"), 20)
+        js("document.getElementById('settingsCancel').click()")
         js(ADD_BEAT)
         until("the beat and its waveform show", lambda: js("items.length === 1 && !!items[0].wave"))
         js("document.querySelector('#schemes input[value=ocean]').click(); document.getElementById('skip').checked = true; document.getElementById('start').click()")

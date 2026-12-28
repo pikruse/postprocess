@@ -72,7 +72,7 @@ function setAccounts(now) {
     const { state, problem } = accounts[what], text = { setup: 'Set up ' + name, out: connect, waiting: name + '…', in: name }[state];
     const b = h('button', { textContent: text, className: state, title: state === 'in' ? `${on}. Click to change it` : problem || '' });
     if (state === 'in') b.ariaLabel = `${name}: ${on}`;
-    b.onclick = () => connect(what);
+    b.onclick = () => toAccount(what);
     return b;
   }));
   if (buffer && buffer !== accounts.buffer.state) {        // its channels come and go with it
@@ -91,7 +91,7 @@ function setAccounts(now) {
     }[state].filter(Boolean));
   });
 }
-const connect = what => accounts[what].state === 'out' && what !== 'buffer' ? account('sign_in', what) : openSettings(what);
+const toAccount = what => accounts[what].state === 'out' && what !== 'buffer' ? account('sign_in', what) : openSettings(what);
 async function account(path, what) {
   try { setAccounts(await post('/api/' + path, { what })); }
   catch (e) { say(`${ACCOUNTS[what].name}: ${e.message}`, true); }
@@ -1297,7 +1297,7 @@ function guide(m) {                                       // m: the tab to expla
     const buttons = g.needs.map(what => {
       const { state } = accounts[what], { name, connect: text } = ACCOUNTS[what];
       const b = h('button', { type: 'button', textContent: state === 'in' ? `${name} is connected` : state === 'setup' ? 'Set up ' + name : text, disabled: state === 'in' });
-      b.onclick = () => { $('guide').close(); connect(what); };
+      b.onclick = () => { $('guide').close(); toAccount(what); };
       return b;
     });
     $('guideBody').replaceChildren(h('p', { textContent: g.what }), h('ol', {}, ...g.steps.map(textContent => h('li', { textContent }))),
