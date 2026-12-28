@@ -4,11 +4,26 @@ New here? Click **Guide** at the top of the window for the steps of the tab you'
 
 ## YouTube
 
+### Access blocked
+
+*"Access blocked: … has not completed the Google verification process"*
+
+Your Google project is in testing, and Google doesn't know you're allowed in. Nothing is wrong with your account, and you don't need to get
+anything verified. Click **Cancel** in PostProcess, then do one of these:
+
+- **Best:** [set up a new project](accounts.md#set-it-up), which takes about 5 minutes. It's for your account only, so Google never blocks it.
+- **Quickest:** add yourself to the old one. Open [Audience](https://console.cloud.google.com/auth/audience) in Google Cloud, choose your
+  project, click **Add users** under **Test users**, and add the Google account your channel is on. Then sign in again. Google signs you
+  out every 7 days this way.
+
+### Other things
+
+- **`client_user_mismatch`:** you chose another Google account than the one that made the project.
+  [Here's what to do](accounts.md#your-channel-is-on-another-google-account).
 - **"Google hasn't verified this app":** it's your own project, so that's fine. Click **Advanced**, then the link to your app. If you
   see a **Continue** button, click that.
-- **"Access blocked":** your Google project is still in testing. Click **Cancel** in PostProcess, then do step 4 of
-  [the YouTube setup](accounts.md#youtube) and sign in again.
-- **You have to sign in every week:** same cause, same fix.
+- **You have to sign in every week:** your project is in testing. [Set up a new one](accounts.md#if-you-set-it-up-before).
+- **"YouTube's API is off in your Google project":** open the link in the message, click **Enable**, wait a minute and try again.
 - **You closed the browser tab:** click **Open the page again** in PostProcess.
 - **The thumbnail isn't the one PostProcess made:** YouTube only allows that on [phone-verified channels](https://www.youtube.com/verify).
 
@@ -50,5 +65,5 @@ PostProcess has no account and no server of its own, and it doesn't track you. F
 | Converted projects | `~/Downloads` | `Downloads` |
 | Log | `~/Library/Logs/PostProcess.log` | `%LOCALAPPDATA%\PostProcess\PostProcess.log` |
 
-Don't share the first folder: your logins and Buffer key are in it. Only your own user account can read it. To start over, quit PostProcess
-and delete it.
+**Do not share the first folder with anyone.** Your logins, your Google client file and your Buffer key are in it. Only your own user account
+can read it. If you did share it, [do this now](accounts.md#you-shared-a-file). To start over, quit PostProcess and delete the folder.

@@ -32,6 +32,7 @@ TOKEN_CACHE = str(app.AUTH / "token.json")
 SCOPE_UPLOAD = "https://www.googleapis.com/auth/youtube.upload"
 SCOPE_READ = "https://www.googleapis.com/auth/youtube.readonly"
 SIGN_IN_TIMEOUT = 15 * 60
+API_PAGE = "https://console.cloud.google.com/apis/library/youtube.googleapis.com"
 
 # Transient failures worth retrying a chunk for (Google's recommended set)
 RETRY_STATUS = {500, 502, 503, 504}
@@ -81,10 +82,47 @@ def _wait_for_google(state):
     return server, answer, done
 
 
+def _api_page():
+    """Where the YouTube API is turned on, for the project the client file came from."""
+    try:
+        with open(CLIENT_SECRET, encoding="utf-8") as f:
+            return f"{API_PAGE}?project={json.load(f)['installed']['project_id']}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return API_PAGE
+
+
+def _api_is_off(e):
+    return isinstance(e, HttpError) and e.resp.status == 403 and (b"accessNotConfigured" in e.content or b"SERVICE_DISABLED" in e.content)
+
+
+def _wait_for_api(creds, log, should_stop, opened, end):
+    """A new Google project has the YouTube API turned off. Open the page with the button, and go on once it's on."""
+    asked = False
+    while True:
+        try:
+            build("youtube", "v3", credentials=creds).channels().list(part="id", mine=True).execute()
+            return
+        except Exception as e:
+            if not _api_is_off(e):             # anything else can wait for the upload
+                return
+        if not asked:
+            asked, page = True, _api_page()
+            log("  Click Enable on the page in your browser, to turn on YouTube's API")
+            system.open_url(page)
+            if opened:
+                opened(page, "Click Enable in the browser. Google can take a minute to notice, then this goes on by itself")
+        for _ in range(25):
+            time.sleep(0.2)
+            if should_stop and should_stop():
+                raise UploadCancelled("sign-in cancelled")
+        if time.monotonic() > end:
+            raise SignInNeeded(f"YouTube's API is still off in your Google project. Turn it on at {_api_page()} and sign in again")
+
+
 def sign_in(log=print, should_stop=None, opened=None, timeout_s=SIGN_IN_TIMEOUT):
     """Ask Google in the browser, and keep what it answers. Raises when it doesn't work out.
 
-    opened: called with the page's address, so it can be opened once more if the tab got lost.
+    opened: called with a page's address, so it can be opened once more if the tab got lost, and what to do there.
     """
     if not os.path.exists(CLIENT_SECRET):
         raise SignInNeeded("YouTube isn't set up yet. Add your Google client file in Settings")
@@ -98,7 +136,7 @@ def sign_in(log=print, should_stop=None, opened=None, timeout_s=SIGN_IN_TIMEOUT)
         log("  Sign in to YouTube in your browser")
         system.open_url(url)
         if opened:
-            opened(url)
+            opened(url, "")
         end = time.monotonic() + timeout_s
         while not done.wait(0.2):
             if should_stop and should_stop():
@@ -118,6 +156,8 @@ def sign_in(log=print, should_stop=None, opened=None, timeout_s=SIGN_IN_TIMEOUT)
     granted = granted.split() if isinstance(granted, str) else list(granted)
     if SCOPE_UPLOAD not in granted:
         raise SignInNeeded("Google didn't get your OK for uploads. Sign in again and tick every box")
+    if SCOPE_READ in granted:
+        _wait_for_api(flow.credentials, log, should_stop, opened, end)
     app.write_private(TOKEN_CACHE, json.dumps({**json.loads(flow.credentials.to_json()), "scopes": granted}))
     log("  Signed in to YouTube")
 
@@ -284,6 +324,8 @@ def upload_video(
         except (HttpError, ConnectionError, socket.timeout, TimeoutError) as e:
             transient = (not isinstance(e, HttpError)
                          or e.resp.status in RETRY_STATUS)
+            if _api_is_off(e):
+                raise RuntimeError(f"YouTube's API is off in your Google project. Turn it on at {_api_page()}, wait a minute, then press Retry") from e
             if not transient or retries >= MAX_RETRIES:
                 raise
             retries += 1

@@ -230,7 +230,10 @@ dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); 
 dialog::backdrop { background: color-mix(in srgb, #140a08 55%, transparent); }
 dialog h2 { font-size: 24px; margin-bottom: 14px; }
 dialog section { display: grid; gap: 12px; padding: 16px 0 18px; border-top: 1px solid var(--rule); }
-dialog a { color: inherit; }
+dialog a, .account a { color: inherit; }
+#ytSteps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.keep { padding: 10px 12px; border: 2px solid var(--bad); border-radius: 3px; font-size: 13px; }
+.keep b { display: block; font-size: 15px; text-transform: uppercase; color: var(--bad); }
 .foot { position: sticky; bottom: -24px; margin-bottom: -24px; display: flex; align-items: center; gap: 12px; background: var(--bg); border-top: 1px solid var(--rule); padding: 18px 0 24px; }
 .foot small { margin-right: auto; }
 #quitting { width: min(430px, calc(100vw - 32px)); padding-bottom: 0; }

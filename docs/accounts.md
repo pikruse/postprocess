@@ -10,28 +10,64 @@ The top of the window shows all three. A green check means you're connected. If 
 
 ## YouTube
 
-YouTube only lets an app upload through a Google Cloud project. You make your own, once. It's free and takes about 10 minutes.
+YouTube only lets an app upload through a Google project. You make your own, once. It's free and takes about 5 minutes.
 
-**Make the project**
+> [!CAUTION]
+> ## DO NOT SHARE THESE FILES WITH ANYONE ELSE
+>
+> - the **`client_secret….json`** file you download from Google
+> - the **settings folder** of PostProcess, with your logins in it ([where it is](help.md#your-files-and-logins))
+>
+> They're as private as a password. With them, someone can post to your channel as you. Don't send them to a friend, a collaborator or
+> anyone offering help, and don't put them on Discord, Google Drive or GitHub. A friend who wants to use PostProcess makes their own.
+>
+> Already shared one? [Do this now](#you-shared-a-file).
 
-1. Open the [Google Cloud Console](https://console.cloud.google.com) and create a project. Any name works.
-2. Search for **YouTube Data API v3** and click **Enable**.
-3. Open **Google Auth Platform**. Fill in an app name and your email, and choose **External** as the audience.
-4. Under **Audience**, click **Publish app**. If you skip this, Google signs you out every 7 days.
-5. Under **Clients**, click **Create client**, choose **Desktop app**, and download the JSON file.
+### Set it up
 
-Google may suggest that you get the app verified. You don't need that for your own use.
+1. In your browser, sign in to the Google account your YouTube channel is on.
+2. Open Google's [setup page for personal use](https://console.cloud.google.com/auth/overview/personal?clientType=desktop). If it asks for
+   a project, choose **Create a new project**.
+3. Keep **Desktop app** as the application type. Tick the box for the terms and click **Continue**.
+4. Click **Download JSON** before you close that window. Google shows it only once.
+5. In PostProcess, open **Settings**. Under YouTube, click **Choose client file** and pick the file you just downloaded.
+6. Click **Sign in to YouTube**. Your browser opens. Choose the same Google account and tick both boxes: one is for uploading, the
+   other lets **Continue my schedule** see your scheduled videos.
+7. The first time, a page about the **YouTube Data API v3** opens. Click **Enable**. PostProcess notices within a minute or so and comes
+   back to the front.
 
-**Sign in**
+You're done, and you stay signed in. PostProcess keeps its own copy of the file, so you can delete the one in Downloads.
 
-1. In PostProcess, open **Settings**. Under YouTube, click **Choose client file** and pick the JSON file.
-2. Click **Sign in to YouTube**. Your browser opens.
-3. Google says it hasn't verified the app. That's right, because it's yours. Click **Advanced**, then the link to your app.
-4. Tick both boxes: one is for uploading, the other lets **Continue my schedule** see your scheduled videos.
+### If you set it up before
 
-PostProcess comes back to the front when you're signed in.
+The old way was a project with **External** as its audience. If it works for you, keep it.
 
-**Already set up, and signed out every week?** Do step 4 of the first list, then sign out in PostProcess and sign in once more.
+If Google says **Access blocked**, or signs you out every 7 days, that project is still in testing. Set up a new one with the steps above.
+An old project can't be switched to personal use. In step 5, the button is called **Choose another file**.
+
+### Your channel is on another Google account
+
+A personal project only lets in the account that made it. For any other account, Google shows `client_user_mismatch`. So sign in to the
+account your channel is on in step 1, or in a private window, and make the project there.
+
+If that's not possible, make a project with **External** as the audience instead:
+
+1. Create a project in the [Google Cloud Console](https://console.cloud.google.com) and enable the
+   [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
+2. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview). Fill in an app name and your email, and choose **External**.
+3. Under [Audience](https://console.cloud.google.com/auth/audience), find **Test users**, click **Add users** and add the Google account
+   your channel is on. Without this, Google says **Access blocked**.
+4. Under [Clients](https://console.cloud.google.com/auth/clients), click **Create client**, choose **Desktop app** and download the JSON file.
+
+Google signs test users out every 7 days. **Publish app**, under Audience, ends that, but since October 2026 many people find it greyed out.
+Then you sign in once a week.
+
+### You shared a file
+
+1. Open [Clients](https://console.cloud.google.com/auth/clients) in Google Cloud, choose your project and delete the client.
+2. Remove your project's app from [your Google account's connections](https://myaccount.google.com/connections).
+3. If you shared the settings folder, also change your BeatStars password and [delete your Buffer key](https://publish.buffer.com/settings/api).
+4. Set up YouTube again with a new file.
 
 ## BeatStars
 
