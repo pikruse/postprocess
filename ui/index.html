@@ -16,6 +16,7 @@
     <button data-mode="presets">ShaperBox</button>
   </nav>
   <div id="accounts" role="group" aria-label="Accounts"></div>
+  <button id="openGuide" class="text">Guide</button>
   <button id="openSettings" class="text">Settings</button>
 </header>
 
@@ -281,6 +282,17 @@
       <button class="primary">Save</button>
     </div>
   </form>
+</dialog>
+
+<!-- ───────────── The guide: on the first open, and behind its button ───────────── -->
+<dialog id="guide" aria-labelledby="guideTitle">
+  <h2 id="guideTitle" tabindex="-1" autofocus></h2>
+  <div id="guideBody"></div>
+  <div class="foot">
+    <a id="guideMore" target="_blank" rel="noopener">Read more</a>
+    <button type="button" id="guideBack">Back</button>
+    <button type="button" id="guideClose"></button>
+  </div>
 </dialog>
 
 <!-- ───────────── Closing while something is going ───────────── -->

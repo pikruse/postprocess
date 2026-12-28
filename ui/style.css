@@ -230,6 +230,18 @@ dialog a { color: inherit; }
 #quitting p { margin-bottom: 22px; }
 #quitting .foot { margin-bottom: 0; justify-content: flex-end; }
 .foot .primary { width: auto; padding: 9px 26px; font-size: 16px; }
+#guide { width: min(600px, calc(100vw - 32px)); padding-bottom: 0; }
+#guideTitle { outline: 0; }
+#guideBody { display: grid; gap: 16px; padding-bottom: 22px; font-size: 15px; }
+#guideBody ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; }
+#guideBody li { counter-increment: step; display: grid; grid-template-columns: 26px 1fr; }
+#guideBody li::before { content: counter(step); font-weight: 700; color: var(--line); }
+#guideBody .hint { font-size: 14px; }
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.picks button { display: grid; gap: 4px; align-content: start; padding: 14px 16px; text-align: left; font-weight: 400; }
+.picks b { font-size: 17px; } .picks span { font-size: 13px; color: var(--soft); }
+#guide .foot { margin-bottom: 0; bottom: 0; }
+#guideMore { margin-right: auto; font-size: 14px; }
 
 .closed { display: grid; place-content: center; min-height: 90vh; text-align: center; gap: 6px; }      /* old.html */
 .closed h2 { font-size: 40px; }
@@ -239,7 +251,7 @@ dialog a { color: inherit; }
   body { padding: 0 16px 16px; }
   #frame.tall { height: 62vw; min-height: 320px; }
 }
-@media (max-width: 1060px) {                                    /* the accounts get a line of their own */
+@media (max-width: 1130px) {                                    /* the accounts get a line of their own */
   .top { flex-wrap: wrap; height: auto; padding: 14px 0; gap: 10px 32px; }
   #accounts { order: 1; width: 100%; }
 }

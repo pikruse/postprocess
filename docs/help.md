@@ -1,5 +1,7 @@
 # Help
 
+New here? Click **Guide** at the top of the window for the steps of the tab you're in.
+
 ## YouTube
 
 - **"Google hasn't verified this app":** it's your own project, so that's fine. Click **Advanced**, then the link to your app. If you

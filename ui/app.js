@@ -1,4 +1,4 @@
-// The app's page. Sections: helpers · accounts · theme and frame · beats · reels · projects · presets · settings · server polling
+// The app's page. Sections: helpers · accounts · theme and frame · beats · reels · projects · presets · settings · guide · server polling
 const $ = id => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
   const n = Object.assign(document.createElement(tag), props);
@@ -72,7 +72,7 @@ function setAccounts(now) {
     const { state, problem } = accounts[what], text = { setup: 'Set up ' + name, out: connect, waiting: name + '…', in: name }[state];
     const b = h('button', { textContent: text, className: state, title: state === 'in' ? `${on}. Click to change it` : problem || '' });
     if (state === 'in') b.ariaLabel = `${name}: ${on}`;
-    b.onclick = () => state === 'out' && what !== 'buffer' ? account('sign_in', what) : openSettings(what);
+    b.onclick = () => connect(what);
     return b;
   }));
   if (buffer && buffer !== accounts.buffer.state) {        // its channels come and go with it
@@ -91,6 +91,7 @@ function setAccounts(now) {
     }[state].filter(Boolean));
   });
 }
+const connect = what => accounts[what].state === 'out' && what !== 'buffer' ? account('sign_in', what) : openSettings(what);
 async function account(path, what) {
   try { setAccounts(await post('/api/' + path, { what })); }
   catch (e) { say(`${ACCOUNTS[what].name}: ${e.message}`, true); }
@@ -1270,6 +1271,55 @@ $('ytFile').onchange = async () => {
 };
 $('version').textContent = 'PostProcess ' + HERE.version;
 
+// ═══════════════ The guide ═══════════════
+const GUIDE = {
+  beats: { what: 'Turn a beat into a video that moves with it, and put it on YouTube and BeatStars', page: 'beats.md', needs: ['youtube', 'beatstars'],
+    steps: ['Drop your beats in the window. With names like "NightDrive 140 pk.mp3", the title, BPM and producer fill themselves in',
+            'Look over the details. Set publish times, or leave them empty to publish right away',
+            'Click the big button at the bottom right. You can minimize the window: a notification tells you when each beat is done'],
+    note: `Try it without any account first: the videos are saved in ${HERE.renders}. To upload them too, connect these once:` },
+  reels: { what: 'Schedule vertical videos to Instagram, TikTok and YouTube Shorts', page: 'reels.md', needs: ['buffer'],
+    steps: ['Drop finished vertical videos in the window', 'Write one caption for all of them, and set when the first one goes out',
+            'Click Schedule. Once they\'re sent, your computer can be off'],
+    note: 'Reels go out through Buffer, so you need an account there, with your channels connected to it:' },
+  projects: { what: 'Turn an Ableton Live project into an FL Studio one, or the other way around', page: 'projects.md', needs: [],
+    steps: ['Drop a project from either program', 'Click Convert', 'Open the result. "Conversion report.md" inside it lists what you have to redo by hand'],
+    note: 'No account needed. Your original project isn\'t changed.' },
+  presets: { what: 'Put ShaperBox presets from FL Studio into ShaperBox, for any program', page: 'shaperbox.md', needs: [],
+    steps: ['Drop a folder, a zip or single presets', 'Close your music programs, then click Add to ShaperBox', 'Open ShaperBox and look under MY PRESETS'],
+    note: 'No account needed. ShaperBox\'s library is backed up first, and Undo takes the presets out again.' },
+};
+const tabName = m => document.querySelector(`#modes [data-mode=${m}]`).textContent;
+function guide(m) {                                       // m: the tab to explain. Without one, you pick
+  const g = GUIDE[m];
+  $('guideTitle').textContent = g ? tabName(m) : 'Welcome to PostProcess';
+  if (g) {
+    const buttons = g.needs.map(what => {
+      const { state } = accounts[what], { name, connect: text } = ACCOUNTS[what];
+      const b = h('button', { type: 'button', textContent: state === 'in' ? `${name} is connected` : state === 'setup' ? 'Set up ' + name : text, disabled: state === 'in' });
+      b.onclick = () => { $('guide').close(); connect(what); };
+      return b;
+    });
+    $('guideBody').replaceChildren(h('p', { textContent: g.what }), h('ol', {}, ...g.steps.map(textContent => h('li', { textContent }))),
+      h('p', { className: 'hint', textContent: g.note }), ...buttons.length ? [h('div', { className: 'acts' }, ...buttons)] : []);
+  } else {
+    $('guideBody').replaceChildren(h('p', { textContent: 'It does what comes after the music is made. Where do you want to start?' }),
+      h('div', { className: 'picks' }, ...Object.entries(GUIDE).map(([k, { what }]) => {
+        const b = h('button', { type: 'button' }, h('b', { textContent: tabName(k) }), h('span', { textContent: what }));
+        b.onclick = () => { setMode(k); guide(k); };
+        return b;
+      })));
+  }
+  $('guideMore').href = 'https://github.com/pikruse/postprocess' + (g ? '/blob/main/docs/' + g.page : '#readme');
+  $('guideBack').hidden = !g;
+  $('guideClose').textContent = g ? 'Got it' : 'Skip'; $('guideClose').className = g ? 'primary' : '';
+  if (!$('guide').open) $('guide').showModal();
+  $('guideTitle').focus();
+}
+$('openGuide').onclick = () => guide(mode);
+$('guideBack').onclick = () => guide();
+$('guideClose').onclick = () => $('guide').close();
+
 // ═══════════════ Page-wide ═══════════════
 function setMode(m) {
   mode = m;
@@ -1330,7 +1380,7 @@ const setDrag = on => { if (dragging !== on) { dragging = on; if (on) Scene.hit(
 addEventListener('dragenter', e => { if (isFiles(e)) { e.preventDefault(); dragDepth++; setDrag(true); } });
 addEventListener('dragover', e => { if (isFiles(e)) e.preventDefault(); });
 addEventListener('dragleave', e => { if (isFiles(e) && --dragDepth <= 0) { dragDepth = 0; setDrag(false); } });
-addEventListener('drop', e => { if (isFiles(e)) { e.preventDefault(); dragDepth = 0; setDrag(false); addDrop(e.dataTransfer); } });
+addEventListener('drop', e => { if (isFiles(e)) { e.preventDefault(); dragDepth = 0; setDrag(false); $('guide').close(); addDrop(e.dataTransfer); } });
 
 $('clearDone').onclick = async () => {
   await fetch('/api/clear', { method: 'POST' }).catch(() => {});
@@ -1381,9 +1431,11 @@ remember('project-opts', P_OPT_IDS, syncProjects);
 remember('preset-opts', S_OPT_IDS, syncPresets);
 buildSchemes();
 Scene.init($('scene'));
+const firstOpen = !Object.keys(HERE.saved).length;         // the tab is saved right after this
 setMode(MODES[HERE.saved.mode] ? HERE.saved.mode : 'beats');
 syncBeats(); syncReels(); syncPresets(); loadSettings();
 // Slots free up as posts go out: refresh the readout every few minutes
 setInterval(() => { if (mode === 'reels' && channelsLoaded) loadCapacity(); }, 3 * 60 * 1000);
 poll();
+if (firstOpen) guide();
 setInterval(() => poll().catch(() => {}), 1000);
