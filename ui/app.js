@@ -24,7 +24,7 @@ const MODES = {
   projects: { list: projects, noun: 'project', side: 'projectsMode', ul: 'pqueue', notice: 'pnotice', input: 'pfile',
               empty: 'Swap DAWs', hint: 'Drop an FL zip or .flp, or an Ableton folder, zip or .als' },
   presets: { list: presets, noun: 'preset pack', side: 'presetsMode', ul: 'squeue', notice: 'snotice', input: 'sfile',
-             empty: 'ShaperBox', hint: 'Drop presets: .fst, .fxp or .vstpreset files, a folder or a zip' },
+             empty: 'Presets', hint: 'For ShaperBox or Gross Beat: files, a folder or a zip' },
 };
 const AUDIO_RE = /\.(mp3|wav|flac|aiff?|m4a|ogg)$/i;
 const VIDEO_RE = /\.(mp4|mov|m4v|webm|avi)$/i;
@@ -1122,7 +1122,7 @@ $('plearn').onclick = async () => {
   loadInfo();
 };
 
-// ═══════════════ Presets (FL Studio → ShaperBox) ═══════════════
+// ═══════════════ Presets (FL Studio → ShaperBox and Gross Beat) ═══════════════
 const S_OPT_IDS = ['sto', 'ssaveTo'];
 const PRESET_RE = /\.(fst|fxp|vstpreset)$/i;
 const toFiles = () => $('sto').value !== 'library';
@@ -1147,9 +1147,12 @@ function presetNotes(it) {
   if (!r) return [];
   const notes = [];
   if (r.to === 'library') notes.push({ text: r.added ? 'Open ShaperBox and look under MY PRESETS' : 'ShaperBox already had all of them' });
+  if (r.to === 'fxb') notes.push({ text: "In the Gross Beat plugin, click the menu in the bar at the bottom and choose Load VST preset/bank" });
+  if (r.gross) notes.push({ text: `${plural(r.gross, 'Gross Beat preset')} left out. To convert ${r.gross === 1 ? 'it' : 'them'}, choose Gross Beat under "Presets go" and add this again` });
+  if (r.other) notes.push({ text: `${plural(r.other, 'file')} for other plugins left out` });
   if (r.had && r.added) notes.push({ text: `${plural(r.had, 'preset')} ${r.had === 1 ? 'was' : 'were'} already there` });
   if (r.repeats) notes.push({ text: `${plural(r.repeats, 'repeat')} left out` });
-  if (r.bad.length) notes.push({ text: `No ShaperBox preset inside: ${some(r.bad)}`, kind: 'warn' });
+  if (r.bad.length) notes.push({ text: `${r.to === 'fxb' ? "Damaged, so it can't be used" : 'No ShaperBox preset inside'}: ${some(r.bad)}`, kind: 'warn' });
   return notes;
 }
 function buildPresets(it) {
@@ -1175,7 +1178,7 @@ function buildPresets(it) {
 }
 const renderPresets = () => syncList($('squeue'), presets, buildPresets);
 function syncPresets() {
-  $('slibrary').hidden = toFiles(); $('ssaveField').hidden = !toFiles();
+  $('slibrary').hidden = toFiles(); $('sgross').hidden = $('sto').value !== 'fxb'; $('ssaveField').hidden = !toFiles();
   presets.forEach(it => it.sync && it.sync()); updateFrame();
 }
 $('sstart').onclick = async () => {
@@ -1286,7 +1289,7 @@ function setMode(m) {
 document.querySelectorAll('#modes button').forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
 
 // Files can be dropped anywhere: sound goes to Beats, video to Reels, Live and FL projects to Ableton ↔ FL,
-// ShaperBox presets to ShaperBox. A zip could be either of those two, so the open tab decides
+// presets to Presets. A zip could be either of those two, so the open tab decides
 function addAny(files) {
   files = [...files];
   const audio = files.filter(f => AUDIO_RE.test(f.name)), video = files.filter(f => VIDEO_RE.test(f.name));

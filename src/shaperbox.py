@@ -25,7 +25,7 @@ import zlib
 from contextlib import closing
 from pathlib import Path
 
-from src import system
+from src import grossbeat, system
 from src.app import DATA, write_private
 from src.daw import vstpreset
 from src.daw.common import Cancelled, clean, free_path, unpack
@@ -48,11 +48,16 @@ HOSTS = {"Ableton Live": r"ableton live", "FL Studio": r"fl(64)?\.exe$|fl studio
          "Bitwig Studio": r"bitwig", "Reaper": r"reaper", "Cubase": r"cubase", "Studio One": r"studio (one|pro)",
          "Cakewalk": r"cakewalk", "GarageBand": r"garageband", "Pro Tools": r"pro ?tools", "ShaperBox": r"shaperbox"}
 
+FOR_GROSS_BEAT = "it's a preset for Gross Beat"
 _busy = threading.Lock()                    # one change to the library at a time
 
 
 class Problem(ValueError):
     """Something the user can read and act on."""
+
+
+class OnlyGrossBeat(Problem):
+    """There's no ShaperBox preset in it, but there are some for Gross Beat."""
 
 
 # ── Reading a preset ─────────────────────────────────────────
@@ -124,10 +129,11 @@ def collect(folder, should_stop=lambda: False):
     for f in sorted(p for p in folder.rglob("*") if p.suffix.lower() in KINDS and p.is_file()):
         if should_stop():
             raise Cancelled()
+        blob = f.read_bytes()
         try:
-            preset = read(f.read_bytes())
+            preset = read(blob)
         except ValueError as e:
-            bad.append((f.name, str(e)))
+            bad.append((f.name, FOR_GROSS_BEAT if grossbeat.inside(blob) else str(e)))
             continue
         if (f.stem, preset["chunk"]) in seen:           # packs often hold each other's presets
             repeats += 1
@@ -340,10 +346,13 @@ def run(source, title, kind=None, save_to=None, log=print, progress=lambda f: No
         presets, repeats, bad = collect(folder, should_stop)
         for name, why in bad:
             log(f"  {name}: {why}")
+        gross = sum(why == FOR_GROSS_BEAT for _, why in bad)
+        if not presets and gross:
+            raise OnlyGrossBeat("These are presets for Gross Beat, not for ShaperBox")
         if not presets:
             raise Problem("None of these files has a ShaperBox preset in it" if bad else "There are no .fst, .fxp or .vstpreset files in it")
-        result = {"to": kind or "library", "added": len(presets), "had": 0, "repeats": repeats,
-                  "bad": [name for name, _ in bad], "output": None}
+        result = {"to": kind or "library", "added": len(presets), "had": 0, "repeats": repeats, "gross": gross,
+                  "bad": [name for name, why in bad if why != FOR_GROSS_BEAT], "output": None}
         if kind:
             result["output"] = str(_save(presets, kind, save_to, title, progress, should_stop))
         else:

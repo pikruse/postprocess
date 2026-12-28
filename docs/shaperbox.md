@@ -3,7 +3,7 @@
 Puts ShaperBox presets into ShaperBox itself, so you can use them in Ableton or any other program. It reads `.fst` (FL Studio), `.fxp` and
 `.vstpreset` files.
 
-1. Open the **ShaperBox** tab and drop a folder, a zip or single files.
+1. Open the **Presets** tab and drop a folder, a zip or single files.
 2. Close Ableton, FL Studio and other music programs. ShaperBox's library can't be changed while it may be open.
 3. Click **Add to ShaperBox**.
 4. Open ShaperBox and look under **MY PRESETS**.

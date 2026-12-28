@@ -13,7 +13,7 @@
     <button data-mode="beats">Beats</button>
     <button data-mode="reels">Reels</button>
     <button data-mode="projects">Ableton ↔ FL</button>
-    <button data-mode="presets">ShaperBox</button>
+    <button data-mode="presets">Presets</button>
   </nav>
   <div id="accounts" role="group" aria-label="Accounts"></div>
   <button id="openSettings" class="text">Settings</button>
@@ -213,15 +213,19 @@
 <aside id="presetsMode" hidden>
   <section>
     <h3>What to drop</h3>
-    <p class="hint">ShaperBox presets as .fst (FL Studio), .fxp or .vstpreset files, or a folder or zip of them. Repeats are left out.</p>
+    <p class="hint">Presets for ShaperBox (.fst, .fxp or .vstpreset) or Gross Beat (.fst): files, a folder or a zip. Repeats are left out.</p>
   </section>
 
   <section>
     <h3>Do this with them</h3>
     <label class="f">Presets go<select id="sto">
-      <option value="library">Into ShaperBox, under MY PRESETS</option>
-      <option value="fxp">Into .fxp files</option>
-      <option value="vstpreset">Into .vstpreset files</option></select></label>
+      <optgroup label="ShaperBox">
+        <option value="library">Into ShaperBox, under MY PRESETS</option>
+        <option value="fxp">Into .fxp files</option>
+        <option value="vstpreset">Into .vstpreset files</option></optgroup>
+      <optgroup label="Gross Beat">
+        <option value="fxb">Into Gross Beat banks (.fxb)</option></optgroup></select></label>
+    <p class="hint" id="sgross">Each preset becomes a bank for the Gross Beat plugin, with all its time and volume slots. The trial version of the plugin can't load them.</p>
     <div id="slibrary">
       <p class="hint" id="slibraryHint"></p>
       <details class="help"><summary>Do they sync to my Cableguys account?</summary>
