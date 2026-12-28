@@ -86,6 +86,15 @@ terms limit automated tools, so using this is your call. To leave it out, untick
 
 ## Buffer
 
+> [!CAUTION]
+> ## DO NOT SHARE THIS KEY WITH ANYONE ELSE
+>
+> The API key is as private as a password. With it, someone can post to your Instagram, TikTok and YouTube through your Buffer account.
+> PostProcess keeps it in its [settings folder](help.md#your-files-and-logins), so don't share that folder either. A friend who wants to
+> use PostProcess makes their own key.
+>
+> Already shared it? [Delete it at Buffer](https://publish.buffer.com/settings/api) and create a new one.
+
 1. Make a [Buffer](https://buffer.com) account and connect TikTok, YouTube, and Instagram (a business or creator account).
 2. [Create an API key](https://publish.buffer.com/settings/api).
 3. In PostProcess, click **Connect Buffer**, paste the key and click **Save**. PostProcess checks with Buffer that the key works.
