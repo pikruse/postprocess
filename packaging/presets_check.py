@@ -9,11 +9,18 @@ import json
 import struct
 import sys
 import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
 import zipfile
 import zlib
+from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import gui
 import shaperbox_check
 from grossbeat_check import refused, state as gross_state
 from src import fst, presets, shaperbox, system
@@ -118,6 +125,56 @@ def where_fl_is(tmp):
     return music / "FL Studio"
 
 
+def through_the_app(kits, serum2):
+    """Look through a folder, pick, add, clear and undo, the way the page does."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), gui.Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def ask(path, body=None, post=True):
+        request = urllib.request.Request(f"http://127.0.0.1:{server.server_port}{path}", data=(body or "").encode() if post else None)
+        try:
+            with urllib.request.urlopen(request, timeout=20) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return json.loads(e.read())
+
+    def look():
+        scan = ask("/api/preset/scan?" + urlencode({"folder": str(kits)}))["id"]
+        while (r := ask("/api/preset/scan", post=False))["status"].startswith("looking"):
+            time.sleep(0.02)
+        assert r["status"] == "done" and r["id"] == scan and Path(r["folder"]).name == kits.name, r
+        return scan, r["found"]
+
+    def add(scan, numbers):
+        job = ask(f"/api/preset/add?scan={scan}", json.dumps(numbers))["id"]
+        assert gui._project_queue.get(timeout=5) == job
+        gui._do_presets(job, gui._take(job))
+        return gui._jobs[job]
+
+    try:
+        before = {f: f.read_bytes() for f in kits.rglob("*") if f.is_file()}
+        assert "no folder" in ask("/api/preset/scan?folder=/not/here")["error"] and "type the folder" in ask("/api/preset/scan?pick=1")["error"]
+        assert "scan the folder again" in ask("/api/preset/add?scan=99", "[1]")["error"]
+        scan, found = look()
+        mine = [p for p in found["presets"] if found["places"][p[2]]["title"] == "Serum" and found["places"][p[2]]["own"] and found["packs"][p[3]] == "Kit A"]
+        assert len(mine) == 4 and found["had"] == 0 and found["other"] == {"Omnisphere": 1} and "no presets" in ask(f"/api/preset/add?scan={scan}", "[]")["error"]
+        assert "isn't a list" in ask(f"/api/preset/add?scan={scan}", "{'a'")["error"]
+        job = add(scan, [p[0] for p in mine[:2]] + [mine[0][0], 9999, -1])
+        assert job["status"] == "done" and job["result"]["added"] == 2 and len(list((serum2 / "Kit A").iterdir())) == 2, job
+        assert presets.last_added()["title"] == "Kit A"         # all of them are from one pack
+        assert add(scan, [p[0] for p in mine])["result"]["added"] == 2          # an old scan doesn't add what's there by now
+        now = look()[1]
+        assert now["had"] == 4 and len(now["presets"]) == len(found["presets"]) - 4
+        ask("/api/clear")
+        assert not gui._jobs and {f: f.read_bytes() for f in kits.rglob("*") if f.is_file()} == before
+        assert ask("/api/preset/undo")["count"] == 2 and ask("/api/preset/undo") == {"count": 2, "kept": 0, "last": None}
+        gui._scans.clear()
+        gui._scans[scan] = None
+        assert add(scan, [1])["status"] == "error: that scan is too long ago. Scan the folder again"
+    finally:
+        server.shutdown()
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp).resolve()
@@ -168,6 +225,9 @@ def main():
             (libraries / name).mkdir(parents=True)
         fl.mkdir(parents=True)
         shaperbox_check.library()
+        gui.system.notify, gui.REEL_STATE_DIR = lambda *_: None, str(tmp / "kept")      # clearing the list also saves the reels
+        (tmp / "kept").mkdir()
+        through_the_app(kits, libraries / "Serum 2")
         before = {f for f in tmp.rglob("*")}
         serum2, lists = libraries / "Serum 2", "Presets/Plugin presets"
         want = {
@@ -189,7 +249,7 @@ def main():
         found = presets.scan(kits, "kits é", packs=True)
         assert sorted(name for name, _ in found.bad) == broken and dict(found.other) == {"Omnisphere": 1}, (found.bad, found.other)
         assert found.repeats == 3 and not any(p.had for p in found.presets) and not found.places.closed
-        assert {p.plugin for p in found.presets if not p.place.here} == {"Purity", "../../../Trick", "Looperator"}, [p.plugin for p in found.presets if not p.place.here]
+        assert {p.plugin for p in found.presets if not p.place.here} == {"Purity", "../../../Trick", "Looperator", "Plugin Syl1"}, [p.plugin for p in found.presets if not p.place.here]
         calls = iter([False] * 20)                              # stops in the middle
         try:
             presets.add(found, found.presets, "Kits", should_stop=lambda: next(calls, True), **quiet)

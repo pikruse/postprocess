@@ -253,6 +253,30 @@ dialog a, .account a { color: inherit; }
 #guide .foot { margin-bottom: 0; bottom: 0; }
 #guideMore { margin-right: auto; font-size: 14px; }
 
+/* ── Presets found in a folder ── */
+#scan[open] { display: flex; flex-direction: column; width: min(760px, calc(100vw - 32px)); padding-bottom: 0; }
+#scan.found { height: calc(100vh - 48px); }
+#scanTitle { outline: 0; margin-bottom: 6px; overflow-wrap: anywhere; }
+#scanText { margin-bottom: 14px; }
+#scanBar { flex: none; margin-bottom: 22px; }
+#scanFound { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+#scan .tools { display: grid; grid-template-columns: 1fr 150px; gap: 10px; }
+#scan .all { display: flex; flex-wrap: wrap; gap: 6px 24px; font-weight: 500; }
+#scanList { flex: 1; min-height: 90px; overflow: auto; border-block: 1px solid var(--rule); }
+.grp { display: grid; grid-template-columns: 17px 1fr; gap: 0 11px; padding: 9px 2px; }
+.grp + .grp { border-top: 1px solid var(--rule); }
+.grp > input { margin-top: 2px; }
+.grp summary { cursor: pointer; overflow-wrap: anywhere; }
+.grp summary b { font-weight: 600; } .grp summary span { color: var(--soft); font-size: 13px; margin-left: 6px; }
+.grp .grp { padding: 6px 0; border: 0; }
+.grp .grp:first-of-type { margin-top: 6px; }
+.grp ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 5px 16px; padding: 8px 0 4px; }
+.grp li label { min-width: 0; font-size: 13px; }
+.grp li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp button { margin: 4px 0; }
+#scanNotes { padding: 10px 0 0; max-height: 84px; overflow: auto; flex: none; }
+#scan .foot { position: static; margin: 14px 0 0; padding-bottom: 22px; flex: none; }
+
 .closed { display: grid; place-content: center; min-height: 90vh; text-align: center; gap: 6px; }      /* old.html */
 .closed h2 { font-size: 40px; }
 

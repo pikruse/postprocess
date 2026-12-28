@@ -626,6 +626,11 @@ def _project_worker():
 def _presets(job, save_to, **how):
     """Each preset goes where it belongs, unless the user wants files."""
     from src import grossbeat, presets, shaperbox
+    if job.get("scan"):
+        found = _scans.get(job["scan"])
+        if not found:
+            raise ValueError("that scan is too long ago. Scan the folder again")
+        return presets.add_chosen(found, job["chosen"], job["title"], **how)
     what = job["source"], job["title"]
     if not job["to"]:
         return presets.run(*what, **how)
@@ -654,6 +659,46 @@ def _do_presets(job_id, job):
             _let_go(job_id, f"error: {_friendly(e)}")
             _log(f"ERROR ({job['title']}): {_friendly(e)}")
             system.notify(f"✗ {job['title']} failed: {_friendly(e)}")
+
+
+# Looking through a folder isn't a job: it changes nothing, and the page has a window of its own for it
+_scan = {"id": 0, "status": "", "folder": ""}      # the latest one: "looking 40%", "done", "cancelled" or "error: why"
+_scan_stop = threading.Event()
+_scans = {}                                        # {id: what it found}. Only the last few
+
+
+def _start_scan(folder):
+    global _scan_stop
+    folder = os.path.abspath(os.path.expanduser(folder)) if folder else _bad("choose a folder first")
+    if not os.path.isdir(folder):
+        _bad(f"there's no folder {folder}")
+    _scan_stop.set()                               # the one before, if it's still busy
+    stop = _scan_stop = threading.Event()
+    scan_id = _scan["id"] + 1
+    _scan.update(id=scan_id, status="looking 0%", folder=folder)
+
+    def look():
+        def tell(status):
+            if _scan["id"] == scan_id:
+                _scan["status"] = status
+        try:
+            from src import presets
+            found = presets.scan(folder, os.path.basename(folder) or "My presets", packs=True, progress=lambda f: tell(f"looking {int(f * 100)}%"),
+                                 should_stop=lambda: stop.is_set() or _stop.is_set())
+            _scans[scan_id] = found
+            for old in sorted(_scans)[:-3]:
+                del _scans[old]
+            _log(f"Looked through {folder}: {sum(not p.had for p in found.presets)} new presets, {sum(p.had for p in found.presets)} already there")
+            tell("done")
+        except Exception as e:
+            tell("cancelled" if stop.is_set() else f"error: {_friendly(e)}")
+    threading.Thread(target=look, daemon=True).start()
+    return {"id": scan_id, "folder": system.tilde(folder)}
+
+
+def _scan_status():
+    found = _scans.get(_scan["id"]) if _scan["status"] == "done" else None
+    return {**_scan, "folder": system.tilde(_scan["folder"]), "found": found and found.listing()}
 
 
 def _undo_presets():
@@ -1063,6 +1108,8 @@ class Handler(BaseHTTPRequestHandler):
             from src import fst, presets, shaperbox
             self._json({"shaperbox": (shaperbox.LIBRARY / "presets.db").is_file(), "fl": bool(fst.folder()), "save_to": SAVE_FOLDER,
                         "last": presets.last_added()})
+        elif path == "/api/preset/scan":
+            self._json(_scan_status())
         elif path == "/api/settings":
             self._json(_settings())
         elif path == "/api/busy":
@@ -1080,6 +1127,8 @@ class Handler(BaseHTTPRequestHandler):
         handle = {"/api/submit": self._handle_submit, "/api/submit_reel": self._handle_reel,
                   "/api/project/file": self._handle_project_file, "/api/submit_project": self._handle_project,
                   "/api/submit_presets": self._handle_presets, "/api/preset/undo": lambda q, size: _undo_presets(),
+                  "/api/preset/scan": self._handle_scan, "/api/preset/scan/stop": lambda q, size: _scan_stop.set() or {"ok": True},
+                  "/api/preset/add": self._handle_chosen,
                   "/api/project/again": self._handle_project_again, "/api/open": self._handle_open,
                   "/api/sign_in": lambda q, size: _sign_in(_account(q)), "/api/sign_out": lambda q, size: _sign_out(_account(q, "youtube", "beatstars", "buffer")),
                   "/api/sign_in/cancel": lambda q, size: _stop_signing_in(_account(q)) or _accounts(),
@@ -1135,7 +1184,8 @@ class Handler(BaseHTTPRequestHandler):
                 for jid in [jid for jid, j in _jobs.items() if not _is_active(j["status"])]:
                     job = _jobs.pop(jid)
                     if job["kind"] in ("project", "preset"):
-                        shutil.rmtree(job["path"], ignore_errors=True)   # the uploaded copy
+                        if job["path"]:                                  # presets from a scan are never copied
+                            shutil.rmtree(job["path"], ignore_errors=True)   # the uploaded copy
                     else:
                         _remove_quietly(job["path"])
             _save_reels()
@@ -1264,6 +1314,34 @@ class Handler(BaseHTTPRequestHandler):
             _jobs[job_id] = job
         _project_queue.put(job_id)
         _log(f"Queued presets: {title} ({filename})")
+        return job_id
+
+    def _handle_scan(self, q, size):
+        """Look for presets in a folder: this one, or one the user picks now."""
+        folder = q.get("folder", "").strip()
+        if "pick" in q:
+            folder = _window.pick_folder(os.path.expanduser(folder)) if _window else _bad("type the folder's path instead")
+            if not folder:
+                return {"id": 0}
+        return _start_scan(folder)
+
+    def _handle_chosen(self, q, size):
+        """Add some of the presets a scan found. The body has their numbers."""
+        scan = int(q.get("scan", 0) or 0)
+        try:
+            chosen = [int(n) for n in json.loads(self._body(size))]
+        except (ValueError, TypeError):
+            _bad("that isn't a list of presets")
+        if scan not in _scans or not chosen:
+            _bad("scan the folder again" if chosen else "no presets were chosen")
+        title = os.path.basename(_scan["folder"]) if scan == _scan["id"] else "Presets"
+        job = {"kind": "preset", "path": None, "source": None, "filename": title, "title": title, "to": None, "save_to": None, "scan": scan, "chosen": chosen,
+               "status": "queued", "url": None, "result": None}
+        job_id = next(_job_ids)
+        with _lock:
+            _jobs[job_id] = job
+        _project_queue.put(job_id)
+        _log(f"Queued {len(chosen)} presets from {title}")
         return job_id
 
     def _handle_project(self, q, size):
@@ -1479,7 +1557,7 @@ def _palettes():
 def _page():
     with open(os.path.join(UI_DIR, "index.html"), encoding="utf-8") as f:
         page = f.read()
-    here = {"mac": system.MAC, "windows": system.WINDOWS, "version": app.VERSION, "renders": system.tilde(app.RENDERS),
+    here = {"mac": system.MAC, "windows": system.WINDOWS, "version": app.VERSION, "renders": system.tilde(app.RENDERS), "window": bool(_window),
             "saved": app.page_choices()}
     return page.replace("__PALETTES__", json.dumps(_palettes())).replace("__HERE__", json.dumps(here).replace("<", "\\u003c"))
 

@@ -9,6 +9,21 @@ see which plugin it's for.
 
 A pack gets a folder with its name, wherever its presets go. Repeats and presets you already have are left out. Nothing is overwritten.
 
+## Find the ones you haven't added yet
+
+Have a folder with all your kits? PostProcess can look through it and list every preset that isn't in its plugin yet.
+
+1. In the **Presets** tab, click **Choose folder** and pick it. For a hundred kits it takes about ten seconds.
+2. Pick what you want: everything, a plugin, a pack or single presets. The search goes through names, packs and plugins, and **By pack** sorts
+   the list by kit.
+3. Click **Add presets**.
+
+- **Nothing is changed** while it looks, and your kits stay as they are. It looks in the zips too.
+- **Next time,** click **Find presets**. It remembers the folder, and only lists what's new.
+- **Each folder in it counts as a pack.** Its presets get a folder with that name in the plugin.
+- **"New" goes by what's in a preset,** not by its name. A preset you renamed isn't new, and one that's in five kits is listed once.
+- **Mixer presets** are listed as whole tracks. The Gross Beat, ShaperBox, Looperator and Effectrix in them are listed by themselves too.
+
 ## Where they go
 
 If it can, PostProcess puts a preset into the plugin's **own library**. Ableton, FL Studio and every other program show it then.

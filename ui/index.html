@@ -222,7 +222,14 @@
   </section>
 
   <section>
-    <h3>Do this with them</h3>
+    <h3>Or look through a folder</h3>
+    <p class="hint">Point it at the folder with all your kits. It finds the presets you haven't added yet, and you pick which ones to add.</p>
+    <label class="f">Folder<input id="sfrom" spellcheck="false" placeholder="~/Desktop/kits"></label>
+    <div class="acts"><button id="spick">Choose folder</button><button id="sscan">Find presets</button></div>
+  </section>
+
+  <section>
+    <h3>Do this with dropped ones</h3>
     <label class="f">Presets go<select id="sto">
       <option value="library">Where they belong</option>
       <optgroup label="Only ShaperBox presets">
@@ -320,6 +327,30 @@
 </dialog>
 
 <!-- ───────────── Closing while something is going ───────────── -->
+<!-- ───────────── Presets found in a folder ───────────── -->
+<dialog id="scan" aria-labelledby="scanTitle">
+  <h2 id="scanTitle" tabindex="-1" autofocus></h2>
+  <p id="scanText" role="status"></p>
+  <div class="bars flat" id="scanBar"></div>
+  <div id="scanFound">
+    <div class="tools">
+      <input id="scanFind" type="search" placeholder="Search names, packs and plugins" aria-label="Search presets" spellcheck="false">
+      <select id="scanBy" aria-label="Sort into"><option value="plugin">By plugin</option><option value="pack">By pack</option></select>
+    </div>
+    <div class="all">
+      <label class="c"><input type="checkbox" id="scanAll"><span id="scanAllText"></span></label>
+      <label class="c" id="scanAwayRow"><input type="checkbox" id="scanAway"><span id="scanAwayText"></span></label>
+    </div>
+    <div id="scanList"></div>
+  </div>
+  <ul class="notes" id="scanNotes"></ul>
+  <div class="foot">
+    <small id="scanCount" role="status"></small>
+    <button type="button" id="scanClose"></button>
+    <button type="button" id="scanAdd" class="primary"></button>
+  </div>
+</dialog>
+
 <dialog id="quitting" aria-labelledby="quitTitle">
   <h2 id="quitTitle"></h2>
   <p id="quitText"></p>

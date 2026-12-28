@@ -5,7 +5,7 @@ PostProcess does what comes after the beat is made. It's a free desktop app for 
 - **Beats:** makes a video that moves with your beat, and uploads or schedules it to YouTube and BeatStars.
 - **Reels:** schedules vertical videos to Instagram, TikTok and YouTube Shorts.
 - **Ableton ↔ FL:** turns an Ableton Live project into an FL Studio one, or the other way around.
-- **Presets:** sorts a kit's presets into the plugins they're for: Serum, Spire, Hive, ShaperBox, Looperator, ZENOLOGY and more, or FL Studio's lists.
+- **Presets:** sorts a kit's presets into the plugins they're for: Serum, Spire, Hive, ShaperBox, Looperator, ZENOLOGY and more, or FL Studio's lists. It can also look through your kits folder and list the ones you haven't added yet.
 
 ![PostProcess rendering a beat, with two more ready to upload](docs/beats.jpg)
 

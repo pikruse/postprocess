@@ -8,15 +8,18 @@ Renders two beats (mp3 and m4a), converts a small FL project to Ableton and back
 and quits. It changes the settings of whoever runs it, so it's meant for the build machines.
 """
 import argparse
+import base64
 import gzip
 import io
 import json
 import re
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import zipfile
+import zlib
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -98,6 +101,18 @@ def fl_project(name):
             z.write(Path(tmp) / file, ("kick é.wav", "loop.wav")[n])
         z.writestr(f"{name}.flp", flp.write(song))
     return out.getvalue()
+
+
+def spire_preset():
+    """A preset FL Studio saved for Spire 1.5, with every setting at a half."""
+    pack = zlib.compressobj(wbits=-15)
+    state = json.dumps({"preset": {"params": [0.5] * 725}, "preset_meta": {"name": "Smoke test"}}).encode()
+    chunk = base64.b64encode(pack.compress(state) + pack.flush())
+    part = lambda n, data: struct.pack("<IQ", n, len(data)) + data
+    record = struct.pack("<I", 11) + part(51, b"2rpS") + part(53, b"\xf7\xff\xff\xff\x0d\xfe\xff\xff\xff" + struct.pack("<I", len(chunk)) + bytes(8) + chunk) + part(54, b"Spire_x64_v1.5.11")
+    long = lambda n, data: bytes([n, len(data) & 127 | 128, len(data) >> 7]) + data
+    events = long(199, b"24.1.2\0") + long(201, "Fruity Wrapper\0".encode("utf-16-le")) + long(212, bytes(52)) + long(213, record)
+    return b"FLhd" + struct.pack("<IHHH", 6, 0x30, 1, 96) + b"FLdt" + struct.pack("<I", len(events)) + events
 
 
 def warp_clip(als):
@@ -208,6 +223,17 @@ def main():
             time.sleep(0.5)
         assert not state.startswith("error"), state
         print(f"learning plugins: {state}")
+
+        kits = Path(save_to) / "My kits é"
+        (kits / "Kit").mkdir(parents=True)
+        (kits / "Kit/Lead é.fst").write_bytes(spire_preset())
+        (kits / "Kit/cut.fst").write_bytes(spire_preset()[:200])
+        app.post("/api/preset/scan", {"folder": str(kits)})
+        while (scan := json.loads(app.get("/api/preset/scan")))["status"].startswith("looking"):
+            time.sleep(0.2)
+        found = scan["found"]                      # where the good one can go depends on the computer. It isn't added
+        assert found and found["bad"] == ["cut.fst"] and len(found["presets"]) + found["had"] + sum(found["other"].values()) == 1, scan
+        print(f"looking for presets: {found['presets'] or found['other']}")
 
     assert app.get("/api/busy") == "0"
     app.post("/api/quit")
