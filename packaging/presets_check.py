@@ -23,10 +23,38 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import gui
 import shaperbox_check
 from grossbeat_check import refused, state as gross_state
-from src import fst, presets, shaperbox, system
+from src import fst, nexus, presets, shaperbox, system
 from src.daw.flp import Events, events
 from src.daw.wrapper import id_to_guid, join
 
+# Runs in the place of the process that Nexus runs in. It does what a preset's state says
+NEXUS_STAND_IN = """import os, sys
+sys.path.insert(0, %r)
+from src import nexus
+
+class Plugin(nexus._Plugin):
+    empty, name, effect = b"empty", "LD Inside", type("", (), {"version": 7})
+
+    def __init__(self, path):
+        assert "broken" not in path
+
+    def set(self, chunk, kind):
+        self.now = chunk
+        if b"stop loading" in chunk:
+            os.abort()
+
+    def get(self):
+        return b"NEXUS5 Preset\\0\\0\\0" + (b"silent" if b"unreadable" in self.now else self.now[16:])
+
+    def plays(self):
+        print("Nexus prints this")
+        if b"stop playing" in self.now:
+            os.abort()
+        return b"silent" not in self.now
+
+nexus._Plugin = Plugin
+nexus.serve(sys.argv[1])
+"""
 HIVE, SERUM, NEXUS = "D39D5B69D6AF42FA1234567868495645", "56535458667358736572756D00000000", "ABCDEF019182FAEB726546584E455855"
 
 
@@ -59,9 +87,14 @@ def hive(mark, name="Hive"):
 
 def spire(mark, count=725):
     values = [n / 1000 for n in range(count)]
-    state = {"preset": {"params": values, "current": 0}, "preset_meta": {"name": mark, "author": "é", "vendor": "", "bank": "B", "notes": "", "icon": "", "tags": ["Bass"]}}
+    state = {"preset": {"params": values, "current": 0}, "preset_meta": {"name": mark, "author": "é", "vendor": "", "bank": f"Bank {mark}", "notes": "", "icon": "", "tags": ["Bass"]}}
     z = zlib.compressobj(wbits=-15)
     return base64.b64encode(z.compress(json.dumps(state).encode()) + z.flush()) + b"\0"
+
+
+def old_spire(count):
+    """From before 1.5.1: a bank, with the sound in use in front."""
+    return b"sbf" + struct.pack(f"<I{count}fI", count, *[n / 1000 for n in range(count)], 0) + bytes(277 + 4 * count) + b"\0"
 
 
 def bank(sounds, mark=b"a"):
@@ -175,6 +208,50 @@ def through_the_app(kits, serum2):
         server.shutdown()
 
 
+def nexus_check(tmp, quiet):
+    """Nexus makes its own presets of states, in a process that may stop at any time."""
+    there, kit, stand_in = tmp / "nexus/User presets", tmp / "Nexus kit", tmp / "stand_in.py"
+    nexus.SETTINGS, nexus.plugin = tmp / "nexus/settings.json", lambda: tmp / "Nexus.vst"
+    nexus.PROCESS = [sys.executable, str(stand_in)]
+    presets._folder = lambda name: there if name == "Nexus" else None
+    for folder in (there, kit, tmp / "sounds/Presets"):
+        folder.mkdir(parents=True)
+    stand_in.write_text(NEXUS_STAND_IN % str(Path(__file__).resolve().parent.parent), encoding="utf-8")
+    nexus.SETTINGS.write_text(json.dumps({"user_folder": str(tmp / "nexus"), "library_folder": str(tmp / "sounds")}), encoding="utf-8")
+    own = tmp / "nexus/bookmarks.csv"
+    own.write_bytes(b'"Mine/Factory/LD One"\r\n"Mine/Factory/LD Two"')
+    state = lambda text, version=b"NEXUS2 Bank": version.ljust(16, b"\0") + text
+    for name, chunk, how in (("One", state(b"one"), {}), ("LD Two", state(b"two", b"NEXUS3 Bank") + bytes(8) + b"JUCEPrivateData\0Bypass" + bytes(8) + b"JUCEPrivateData", {"vst3": NEXUS, "form": 1}),
+                             ("Odd", state(b"unreadable"), {}), ("Odd new", state(b"unreadable", b"NEXUS4.5 Bank"), {}), ("No sound", state(b"silent"), {}),
+                             ("Stops", state(b"stop loading"), {}), ("Stops later", state(b"stop playing"), {})):
+        (kit / f"{name}.fst").write_bytes(save(wrapped("Nexus", chunk, **{"vst2": "NEXU", **how} if not how else how)))
+    (kit / "File.fxp").write_bytes(presets._fxp("f", b"NEXU", state(b"file", b"NEXUS3 Preset")))
+    (kit / "Same.fxp").write_bytes(presets._fxp("s", b"NEXU", state(b"one")))
+    r = presets.run(kit, "Pack é", **quiet)
+    assert (r["added"], r["silent"], r["repeats"], sorted(r["bad"]), r["refused"]) == (4, 2, 1, ["Odd new", "Stops"], {}), r
+    assert {f.name for f in there.iterdir()} == {"LD One.fxp", "LD Two.fxp", "LD Odd.fxp", "LD File.fxp"}, list(there.iterdir())
+    made = (there / "LD Two.fxp").read_bytes()
+    assert made[60:] == state(b"two", b"NEXUS5 Preset") and struct.unpack(">I", made[4:8])[0] == len(made) - 8 and made[8:28] == b"FPCh\0\0\0\1NEXU\0\0\0\7" + bytes(4)
+    assert (there / "LD Odd.fxp").read_bytes()[60:] == state(b"unreadable", b"NEXUS2 Preset")
+    mine = b'"Mine/Factory/LD One"\r\n"Mine/Factory/LD Two"\n'
+    assert own.read_bytes() == mine + "".join(f'"Pack é/User presets/LD {n}"\n' for n in ("File", "Two", "Odd", "One")).encode(), own.read_bytes()
+
+    # Again: it knows which ones it added, and which ones make no sound until there are more sounds
+    found = presets.scan(kit, "Pack é")
+    assert found.silent == 2 and {p.name for p in found.presets if not p.had} == {"Odd new", "Stops"}, (found.silent, [p.name for p in found.presets if not p.had])
+    (tmp / "sounds/Samples").mkdir()
+    assert presets.scan(kit, "Pack é").silent == 0
+    assert presets.undo() == (4, 0) and not list(there.iterdir()) and own.read_bytes() == mine, own.read_bytes()
+    assert not any(p.had for p in presets.scan(kit, "Pack é").presets)
+
+    # A Nexus that doesn't start keeps only its own presets out
+    nexus.plugin = lambda: tmp / "broken.vst"
+    assert "Nexus didn't start" in refused(presets.run, kit, "Pack é", **quiet) and not list(there.iterdir())
+    (kit / "Sytrus.fst").write_bytes(save(("Sytrus", b"sytrus")))
+    r = presets.run(kit, "Pack é", **quiet)
+    assert r["added"] == 1 and "didn't start" in r["refused"]["Nexus"] and presets.undo() == (1, 0) and own.read_bytes() == mine, r
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp).resolve()
@@ -182,7 +259,9 @@ def main():
             presets._folder(name)                               # the real ones: they only have to run here
         libraries = tmp / "libraries"
         presets._folder = lambda name: libraries / name if name not in ("Hive", "Diva") else libraries / "u-he" / name
-        presets.ADDED = tmp / "kept/presets.json"
+        presets.ADDED, nexus.KNOWN = tmp / "kept/presets.json", tmp / "kept/nexus.json"
+        nexus.plugin(); nexus.home()
+        nexus.plugin, nexus.SETTINGS = lambda: None, tmp / "no Nexus/settings.json"        # as on Windows
         shaperbox.LIBRARY, shaperbox.KEPT, shaperbox.open_hosts = tmp / "box", tmp / "kept/shaperbox", lambda: open_now
         open_now = []
         fl = where_fl_is(tmp)
@@ -197,7 +276,9 @@ def main():
                 "Kit A/Serum/Same.fxp": presets._fxp("another name", b"XfsX", serum("one")), "Kit A/Serum/Native.FXP": native, "Kit A/Serum/New.SerumPreset": b"XferJson\0{}",
                 "Kit A/Serum/Two inside.fst": save(wrapped("Serum", b"XferJson\0 a Serum 2 state", "XfsX")),
                 "Kit A/Hive.fst": save(wrapped("Hive", b"#pgm=init\n" + hive("one"), vst3=HIVE, form=2)), "Kit A/Same hive.h2p": hive("one"), "Kit A/Diva.h2p": hive("x", "Diva"),
-                "Kit A/Spire.fst": save(wrapped("Spire_x64_v1.5.11", spire("a"), "Spr2")), "Kit A/Old Spire.fst": save(wrapped("Spire_x64_v1.0.16", b"sbf old", "Spir")),
+                "Kit A/Spire.fst": save(wrapped("Spire_x64_v1.5.11", spire("a"), "Spr2")), "Kit A/Odd Spire.fst": save(wrapped("Spire_x64_v1.0.16", b"sbf old", "Spir")),
+                "Kit A/Spire 1.0.fst": save(wrapped("Spire_x64_v1.0.16", old_spire(714), "Spir")), "Kit A/Spire 1.1.fst": save(wrapped("Spire-1.1", old_spire(722), "Spr2")),
+                "Kit A/Spire VST3.fst": save((fst.WRAPPER, struct.pack("<I", 11) + join([(54, b"Spire"), (53, struct.pack("<I", 1) + join([(2, spire("b")), (3, bytes(2904))]))]))),
                 "Kit A/Native.spf2": b'{"parameters": {}}', "Kit A/Loop.sbL": sbl, "Kit A/Effectrix.sbe2": b"effectrix", "Kit A/Chroma.impreset": b"<?xml?><preset name='x'/>",
                 "Kit A/Bank.bin": bank(3), "Kit A/firmware.bin": b"not a bank", "Kit A/Nexus.fst": save(wrapped("reFX Nexus", b"NEXUS2 Bank", "NEXU")),
                 "Kit A/Nexus.fxp": presets._fxp("n", b"NEXU", b"nexus"), "Kit A/Sylenth.fxp": presets._fxp("s", b"Syl1", b"sylenth"),
@@ -239,10 +320,10 @@ def main():
         serum2, lists = libraries / "Serum 2", "Presets/Plugin presets"
         want = {
             serum2: {"Kit A/Native.fxp", "Kit A/New.SerumPreset", "Kit A/One.fxp", "Kit A/VST3.fxp", "Zipped kit/Zipped.fxp"},
-            libraries / "u-he/Hive": {"Kit A/Hive.h2p"}, libraries / "u-he/Diva": {"Kit A/Diva.h2p"}, libraries / "Spire": {"Kit A/Native.spf2", "Kit A/Spire.spf2"},
+            libraries / "u-he/Hive": {"Kit A/Hive.h2p"}, libraries / "u-he/Diva": {"Kit A/Diva.h2p"}, libraries / "Spire": {f"Kit A/{name}.spf2" for name in ("Native", "Spire", "Spire VST3", "Spire 1.0", "Spire 1.1")},
             libraries / "Looperator": {"Kit A/Loop.sbL"}, libraries / "Effectrix 2": {"Kit A/Effectrix.sbe2"}, libraries / "autochroma": {"Kit A/Chroma.impreset"},
             libraries / "ZENOLOGY": {"Bank.bin", "Bank.fzi"},
-            fl: {f"{lists}/Generators/Fruity Wrapper - Serum/Kit A/Two inside.fst", f"{lists}/Generators/Fruity Wrapper - Spire-1.5/Kit A/Old Spire.fst",
+            fl: {f"{lists}/Generators/Fruity Wrapper - Serum/Kit A/Two inside.fst", f"{lists}/Generators/Fruity Wrapper - Spire-1.5/Kit A/Odd Spire.fst",
                  f"{lists}/Generators/Fruity Wrapper - Nexus/Kit A/Nexus.fst", f"{lists}/VST/Nexus/Kit A/Nexus.fxp", f"{lists}/VST/Plugin Syl1/Kit A/Sylenth.fxp",
                  f"{lists}/Generators/Sytrus/kits é/Sytrus.fst", f"{lists}/Generators/Sytrus/Zipped kit/Out.fst", f"{lists}/Effects/Fruity Reeverb 2/kits é/Reverb.fst",
                  f"{lists}/Generators/Fruity Wrapper - Purity/kits é/Purity.fst", f"{lists}/Generators/Fruity Wrapper - .. .. .. Trick/kits é/Trick.fst",
@@ -265,7 +346,7 @@ def main():
             assert {f for f in tmp.rglob("*")} == before
         r = presets.add(found, found.presets, "Kits", **quiet)
         assert there() == want, {k: (v ^ there()[k]) for k, v in want.items() if v != there()[k]}
-        assert r["added"] == len(found.presets) == 30 and not r["bad"] and not r["refused"] and shaperbox_check.rows() == [("Shaper", 59, "time,compressor")], r
+        assert r["added"] == len(found.presets) == 33 and not r["bad"] and not r["refused"] and shaperbox_check.rows() == [("Shaper", 59, "time,compressor")], r
 
         # The files are what the plugins write themselves
         a = serum2 / "Kit A"
@@ -277,6 +358,8 @@ def main():
         assert list(patch) == ["author", "vendor", "bank", "notes", "icon", "favorite", "tags", "parameters"] and patch["tags"] == ["Bass", "", "", "", ""]
         p = patch["parameters"]
         assert len(p) == 722 and (p["mode"], p["poly"], p["pitch_fine"], p["mod_wheel"], p["anticlick"]) == (0, 0.001, 0.719, 0.721, 0.722) and patch["author"] == "é"
+        old = json.loads((libraries / "Spire/Kit A/Spire 1.0.spf2").read_text(encoding="utf-8"))["parameters"]
+        assert list(old) == list(p) and [old[k] for k in ("poly", "boost", "macro1", "macro4", "pitch_shift", "pitch_fine", "mod_wheel", "anticlick")] == [0.001, 0.712, 0, 0, 0.5, 0.5, 0, 0]
         assert (libraries / "ZENOLOGY/Bank.fzi").read_bytes() == b"KoaFziFile00001 PG-ZNLGY" + bytes(24)
         for f in (fl / lists).rglob("*.fst"):
             blob = f.read_bytes()
@@ -291,12 +374,12 @@ def main():
         assert (r["added"], r["had"], r["places"][0]["title"], r["output"]) == (0, 1, "Serum 2", None) and presets.last_added()["title"] == "Kits", r
 
         # Undo takes out what it put in, unless it has changed since
-        assert presets.last_added()["count"] == 30
+        assert presets.last_added()["count"] == 33
         (a / "One.fxp").write_bytes(b"worked on"); (a / "Mine.fxp").write_bytes(b"mine")
         open_now.append("FL Studio")
         assert "Close FL Studio" in refused(presets.undo) and (a / "Native.fxp").exists()
         open_now.clear()
-        assert presets.undo() == (29, 1) and presets.last_added() is None and "nothing to undo" in refused(presets.undo)
+        assert presets.undo() == (32, 1) and presets.last_added() is None and "nothing to undo" in refused(presets.undo)
         left = {f for f in tmp.rglob("*") if f.is_file()} - before
         assert {f for f in left if "kept" not in f.parts} == {a / "One.fxp", a / "Mine.fxp", one / "Renamed/Another name.fst"}, left
         (a / "One.fxp").unlink()
@@ -319,7 +402,7 @@ def main():
         # ShaperBox can say no without keeping the rest out
         open_now.append("FL Studio")
         r = presets.run(kits / "Kit B", "My pack", **quiet)
-        assert r["added"] == 5 and "Close FL Studio" in r["refused"] and not shaperbox_check.rows() and presets.undo() == (5, 0), r
+        assert r["added"] == 5 and "Close FL Studio" in r["refused"]["ShaperBox"] and not shaperbox_check.rows() and presets.undo() == (5, 0), r
         (one / "Renamed/Another name.fst").write_bytes((kits / "Kit B/Shaper.fst").read_bytes())
         assert "Close FL Studio" in refused(presets.run, one, "One", **quiet)
         open_now.clear()
@@ -332,6 +415,8 @@ def main():
         (tmp / "nothing").mkdir()
         assert "no presets" in refused(presets.run, tmp / "nothing", "Nothing", **quiet)
         assert "damaged" in refused(presets.run, kits / "Kit B/cut.fxp", "Cut", **quiet)
+        if not system.WINDOWS:
+            nexus_check(tmp, quiet)
     print(json.dumps({"presets": "fine"}))
 
 

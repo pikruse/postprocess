@@ -75,6 +75,7 @@ in the window, renders two videos, converts a project both ways, checks that it 
 | `buffer_uploader.py` | Uploads videos to Buffer and schedules the posts |
 | `src/daw/` | Ableton ↔ FL. Start at `convert.py` (Ableton to FL) and `fl_to_live.py` (FL to Ableton) |
 | `src/presets.py` | Finds the presets in a folder, sees which plugin each is for, and puts it into that plugin's library or FL Studio's list. `packaging/presets_check.py` tests it |
+| `src/nexus.py` | Has Nexus make its own presets of what FL Studio saved. Nexus runs in a process of its own: `packaging/run.py --nexus` in the app, `python -m src.nexus` otherwise |
 | `src/fst.py` | Reads FL Studio's preset files, and finds FL's preset folders and the plugins it knows |
 | `src/shaperbox.py` | ShaperBox presets (.fst, .fxp, .vstpreset) into ShaperBox's library, or into another format. `packaging/shaperbox_check.py` tests it |
 | `src/grossbeat.py` | Gross Beat presets (.fst) into banks (.fxb) for the separate plugin. `packaging/grossbeat_check.py` tests it |

@@ -19,6 +19,9 @@ def log_to_file():
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()          # render workers start this same program
+    if sys.argv[1:2] == ["--nexus"]:          # and so does the process that Nexus runs in
+        from src import nexus
+        nexus.serve(sys.argv[2])
     if "--no-window" not in sys.argv:
         log_to_file()
     import gui

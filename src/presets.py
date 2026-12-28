@@ -8,15 +8,17 @@ An .fst has the plugin's state in it, as the plugin wrote it. For these plugins 
 
     Serum       .fxp is the usual VST2 header in front of the state
     u-he's      .h2p is the state without its first line
-    Spire 1.5   .spf2 has the same values as the state, but with names. The state is a list of them, in the order of daw/spire.txt
+    Spire       .spf2 has the same values as the state, but with names. The state is a list of them, in the order of daw/spire.txt
+    Nexus       only Nexus itself can tell, so it's asked when the preset is added (see nexus.py)
 
-Nobody documents this. It comes from comparing states with the plugins' own files. States of other plugins (Nexus, ZENOLOGY,
-Looperator) look different from their files, so those stay .fst. So do Spire's from before 1.5 and Serum 2's.
+Nobody documents this. It comes from comparing states with the plugins' own files. States of other plugins (ZENOLOGY, Looperator, Serum 2)
+look different from their files, so those stay .fst.
 """
 import base64
 import contextlib
 import hashlib
 import json
+import math
 import os
 import re
 import struct
@@ -26,7 +28,7 @@ import zlib
 from collections import Counter
 from pathlib import Path, PurePosixPath
 
-from src import fst, grossbeat, shaperbox, system
+from src import fst, grossbeat, nexus, shaperbox, system
 from src.app import DATA, write_private
 from src.daw.common import MAX_UNPACKED, Cancelled, clean, free_path
 
@@ -73,7 +75,7 @@ def _folder(name):
         serum, shared = Path("/Library/Audio/Presets/Xfer Records"), Path("/Users/Shared")
     spots = {"Serum": serum / "Serum Presets/Presets", "Serum 2": serum / "Serum 2 Presets/Presets", "Spire": _spire_folder(),
              "Looperator": system.DOCUMENTS / "Sugar Bytes/Looperator/Presets", "Effectrix 2": system.DOCUMENTS / "Sugar Bytes/Effectrix2/Presets",
-             "Nexus": shared / "reFX/nexus/User presets", "ZENOLOGY": ROAMING / "Roland Cloud/ZENOLOGY",
+             "Nexus": (shared / "reFX/nexus" if system.WINDOWS else nexus.home()) / nexus.USER, "ZENOLOGY": ROAMING / "Roland Cloud/ZENOLOGY",
              "autochroma": ROAMING / "imagiro/autochroma/Presets"}
     return spots[name] if name in spots else _u_he_folder(name)
 
@@ -94,7 +96,7 @@ class Place:
 
     def keys(self, sizes):
         """What's in it already. FL's presets are compared by the state in them. Of the others it only reads those with a size in sizes."""
-        found = set()
+        found = nexus.added() if self.own and self.title == "Nexus" else set()
         for f in self.folder.rglob("*"):
             kind = f.suffix.lower()
             if kind not in KINDS or not f.is_file():
@@ -108,7 +110,8 @@ class Place:
 
     def write(self, name, kind, data, pack):
         """Save one preset. Returns the files and the folder it made."""
-        folder = self.folder / (pack if self.title != "ZENOLOGY" else "")       # its banks are all in one folder
+        flat = self.own and self.title in ("ZENOLOGY", "Nexus")                 # they don't show folders in there
+        folder = self.folder / ("" if flat else pack)
         made = [f for f in (folder, *folder.parents) if not f.is_dir()]
         folder.mkdir(parents=True, exist_ok=True)
         f = free_path(folder, name, {".sbl": ".sbL", ".serumpreset": ".SerumPreset"}.get(kind, kind))
@@ -125,6 +128,7 @@ class Places:
 
     def __init__(self):
         self.fl, self.plugins, self._known, self.closed = fst.folder(), fst.Plugins(), {}, set()
+        self.nexus, self.silent = nexus.plugin(), nexus.silent()        # the Nexus that can make presets of states, and which it can't play
 
     def _open(self, folder):
         try:
@@ -180,25 +184,44 @@ def _fxp(name, vst2, chunk):
     return b"CcnK" + struct.pack(">I", len(body) + 8) + body
 
 
-def _spf2(chunk):
-    """Spire 1.5's own file from its state, written like Spire does. None if it isn't one."""
+SPIRE_COUNTS = {714, 722, 725}              # how many values a sound has in Spire 1.0, 1.1 and 1.5
+SPIRE_CENTER = {"pitch_shift", "pitch_fine"}        # what 1.0 doesn't have is 0, except for these. They're in the middle
+
+
+def _spire(plugin):
+    """The sound in a Spire state: its values, and what Spire knows about it. There are two kinds of state, and FL's record of the VST3
+    has another list around it."""
+    chunk = plugin.chunk or b""
+    if chunk[:3] == b"sbf":                 # a whole bank, with the sound that's in use in front of it
+        count, = struct.unpack_from("<I", chunk, 3)
+        if count not in SPIRE_COUNTS:
+            raise ValueError("a version of Spire that nobody has seen")
+        return [float(f"{v:.6g}") for v in struct.unpack_from(f"<{count}f", chunk, 7)], {}
+    packed = re.search(rb"[A-Za-z0-9+/]{200,}=*", plugin.state)
+    state = json.loads(zlib.decompressobj(-15).decompress(base64.b64decode(packed[0]), TOO_LARGE))
+    return state["preset"]["params"], state["preset_meta"]
+
+
+def _spf2(plugin):
+    """Spire 1.5's own file from a state of any version, written like Spire does. None if there's no sound in it that can be read."""
     try:
-        state = json.loads(zlib.decompressobj(-15).decompress(base64.b64decode(chunk.rstrip(b"\0"), validate=True), TOO_LARGE))
-        values, about = state["preset"]["params"], state["preset_meta"]
+        values, about = _spire(plugin)
         names = Path(__file__).with_name("daw").joinpath("spire.txt").read_text(encoding="utf-8").split()
-        if len(values) < len(names):
+        if len(values) not in SPIRE_COUNTS or not all(math.isfinite(v) for v in values):
             return None
+        values = [*values, *(0.5 if name in SPIRE_CENTER else 0 for name in names[len(values):])]
         settings = {name: int(v) if v == int(v) else v for name, v in zip(names, values) if name != "-"}
         tags = [str(t) for t in about.get("tags", [])][:5]
         out = {**{k: str(about.get(k, "")) for k in ("author", "vendor", "bank", "notes", "icon")}, "favorite": "no", "tags": tags + [""] * (5 - len(tags)),
                "parameters": settings}
         return (json.dumps(out, indent=2, ensure_ascii=False) + "\n").encode()
-    except (ValueError, KeyError, TypeError, AttributeError, OverflowError, zlib.error):
+    except (ValueError, KeyError, TypeError, AttributeError, struct.error, zlib.error):
         return None
 
 
 def _own_file(name, plugin):
-    """The plugin's own file from a preset FL saved: (library, kind, contents), or None if it can't become one."""
+    """The plugin's own file from a preset FL saved: (library, kind, contents), or None if it can't become one. For Nexus it's still the
+    state: add() lets Nexus make the file."""
     chunk = plugin.chunk or b""
     if chunk[:1] == b"\x78" and (plugin.vst2 == "XfsX" or plugin.vst3.startswith("565354" + b"XfsX".hex().upper())):
         with contextlib.suppress(zlib.error):
@@ -210,9 +233,13 @@ def _own_file(name, plugin):
     if start >= 0 and _u_he(chunk):
         return _u_he(chunk), ".h2p", chunk[chunk.index(b"\n", start) + 1:]
     if plugin.name.lower().startswith("spire"):
-        made = _spf2(chunk)
+        made = _spf2(plugin)
         if made:
             return "Spire", ".spf2", made
+    if plugin.vst2 == "NEXU" or "nexus" in plugin.name.lower():
+        state = nexus.state(chunk or plugin.state)
+        if state:
+            return "Nexus", ".fxp", state
     if plugin.name.startswith("ShaperBox"):
         with contextlib.suppress(ValueError):
             return "ShaperBox", ".fst", shaperbox.read(plugin.state)["chunk"]
@@ -259,7 +286,7 @@ def _read_fst(name, blob, places):
         if p.name == grossbeat.PLUGIN and not p.wrapped:
             grossbeat.check(p.state)
         options, own = [], _own_file(name, p)
-        if own:
+        if own and (own[0] != "Nexus" or places.nexus):
             options.append(Option(places.library(own[0]), *own[1:]))
         options.append(Option(places.fl_plugin(p), ".fst", p.fst, _key(p.state)))
         yield p.name, options, False
@@ -403,6 +430,7 @@ class Found:
 
     def __init__(self, places):
         self.places, self.presets, self.repeats, self.other, self.bad = places, [], 0, Counter(), []
+        self.silent = 0                     # Nexus presets that are known to make no sound on this computer
 
     def listing(self):
         """For the page: the presets this computer doesn't have yet. Each is [its number, name, place, pack, file]."""
@@ -410,7 +438,7 @@ class Found:
         places, packs = list(dict.fromkeys(p.place for _, p in new)), sorted({p.pack for _, p in new}, key=str.lower)
         where, which = {p: n for n, p in enumerate(places)}, {p: n for n, p in enumerate(packs)}
         return {"presets": [[n, p.name, where[p.place], which[p.pack], str(p.file.path)] for n, p in new], "places": [_about(p) for p in places], "packs": packs,
-                "had": len(self.presets) - len(new), "repeats": self.repeats, "other": dict(self.other), "bad": [name for name, _ in self.bad],
+                "had": len(self.presets) - len(new), "repeats": self.repeats, "silent": self.silent, "other": dict(self.other), "bad": [name for name, _ in self.bad],
                 "closed": sorted(self.places.closed)}
 
 
@@ -436,6 +464,9 @@ def scan(source, title, packs=False, progress=lambda f: None, should_stop=lambda
                 found.other[plugin] += 1
             elif (option.place.id, option.key) in seen:             # packs often hold each other's presets
                 found.repeats += 1
+            elif option.place.own and option.place.title == "Nexus" and option.key in places.silent:
+                seen.add((option.place.id, option.key))
+                found.silent += 1
             else:
                 seen.add((option.place.id, option.key))
                 found.presets.append(Preset(f, plugin, option, _pack(f.path, title) if packs else clean(title), twice))
@@ -467,46 +498,70 @@ def mark(found, some):
 # ── Adding ───────────────────────────────────────────────────
 
 def add(found, chosen, title, log=print, progress=lambda f: None, should_stop=lambda: False):
-    """Put these presets where they go. Either all of it works or nothing stays, except that ShaperBox can say no on its own."""
-    written, made, boxes, bad, counts = [], [], [], [], Counter()
-    refused = None
+    """Put these presets where they go. Either all of it works or nothing stays, except that ShaperBox and Nexus can say no on their own."""
+    written, made, boxes, bad, counts, refused = [], [], [], [], Counter(), {}
+    asked, played, silent, marks, lines = nexus.Nexus(), {}, {}, [], []
+    slow = lambda p: p.place.own and p.place.title == "Nexus" and bool(found.places.nexus)
+    done, whole = 0, sum(200 if slow(p) else 1 for p in chosen)         # Nexus needs a second or two for each
     try:
-        for n, p in enumerate(chosen):
+        for p in chosen:
             if should_stop():
                 raise Cancelled()
+            done += 200 if slow(p) else 1
+            name = p.name
             try:
                 data = p.load(found.places)
+                if slow(p):
+                    if "Nexus" in refused:
+                        continue
+                    name, data = asked.preset(name, _body(p.kind, data))
+            except nexus.Silent:
+                silent[p.key] = name
+                continue
+            except nexus.Problem as e:
+                refused["Nexus"] = str(e)
+                continue
             except (OSError, ValueError) as e:
-                bad.append((p.name, str(e)))
+                bad.append((name, str(e)))
                 continue
             if p.place.own and p.place.title == "ShaperBox":
-                boxes.append({"name": p.name, **shaperbox.read(data)})
+                boxes.append({"name": name, **shaperbox.read(data)})
             else:
-                new, folders = p.place.write(p.name, p.kind, data, p.pack if len(chosen) > 1 else p.place.alone)
+                pack = p.pack if len(chosen) > 1 else p.place.alone
+                new, folders = p.place.write(name, p.kind, data, pack)
                 written += new
                 made += folders
+                if p.place.own and p.place.title == "Nexus":
+                    played[p.key] = str(new[0])
+                    marks.append((pack, new[0]))
             counts[p.place] += 1
-            progress((n + 1) / len(chosen) * (0.9 if boxes else 1))
+            progress(done / whole * (0.9 if boxes else 1))
+        lines = nexus.bookmark(marks)
         if boxes:
             place = next(p for p in counts if p.own and p.title == "ShaperBox")
             try:
                 counts[place], _ = shaperbox.add(boxes, title, lambda f: progress(0.9 + 0.1 * f), should_stop)
             except shaperbox.Problem as e:
-                if not written:
-                    raise
-                refused, counts[place] = str(e), 0
+                refused["ShaperBox"], counts[place] = str(e), 0
+        if refused and not written and not counts.total():
+            raise Problem(" ".join(refused.values()))
     except BaseException:
         _remove(written, made)
+        nexus.unbookmark(lines)
+        nexus.remember({}, silent)
         raise
+    finally:
+        asked.close()
+    nexus.remember(played, silent)
     batch = {"title": title, "when": time.time(), "files": [[str(f), _key(f.read_bytes())] for f in written], "made": [str(f) for f in made],
-             "shaperbox": bool(boxes) and not refused}
+             "shaperbox": bool(boxes) and "ShaperBox" not in refused, "bookmarks": lines}
     if written or batch["shaperbox"]:
         write_private(ADDED, json.dumps([*_history(), batch][-BATCHES:]))
-    for name, why in bad:
+    for name, why in bad + [(name, "it makes no sound with what Nexus has here") for name in silent.values()]:
         log(f"  {name}: {why}")
     log(f"  {title}: " + (", ".join(f"{n} to {p.title}{'' if p.own else ' in FL Studio'}" for p, n in counts.items()) or "nothing to add"))
     return {"to": "library", "added": sum(counts.values()), "places": [_about(p, added=n) for p, n in counts.items()], "bad": [name for name, _ in bad],
-            "refused": refused, "output": str(written[0].parent) if written else None}
+            "silent": len(silent), "refused": refused, "output": str(written[0].parent) if written else None}
 
 
 def add_chosen(found, numbers, title, log=print, progress=lambda f: None, should_stop=lambda: False):
@@ -531,14 +586,15 @@ def run(source, title, log=print, progress=lambda f: None, should_stop=lambda: F
         closed = " and ".join(sorted(found.places.closed))
         raise Problem(f"macOS doesn't let PostProcess into {closed}. Allow it in System Settings, Privacy & Security, Files and Folders" if closed else
                       f"There's nowhere to put these on this computer: {', '.join(found.other)}. Open the plugin or FL Studio once, then try again"
-                      if found.other else "The presets in it are damaged" if found.bad else "There are no presets in it")
+                      if found.other else "The presets in it are damaged" if found.bad else
+                      "They make no sound with the expansions that Nexus has on this computer" if found.silent else "There are no presets in it")
     new = [p for p in mine if not p.had]
     result = add(found, new, title, log, lambda f: progress(0.5 + f / 2), should_stop)
     had = Counter(p.place for p in mine if p.had)
     there = {(p["title"], p["folder"]): p for p in result["places"]}
     for place, n in had.items():
         there.setdefault((place.title, str(place.folder)), _about(place, added=0))["had"] = n
-    return {**result, "places": sorted(there.values(), key=lambda p: -p["added"]), "had": sum(had.values()), "repeats": found.repeats,
+    return {**result, "places": sorted(there.values(), key=lambda p: -p["added"]), "had": sum(had.values()), "repeats": found.repeats, "silent": found.silent + result["silent"],
             "other": dict(found.other), "bad": [name for name, _ in found.bad] + result["bad"], "closed": sorted(found.places.closed)}
 
 
@@ -588,5 +644,6 @@ def undo():
         except FileNotFoundError:
             pass
     _remove(same, batch["made"])
+    nexus.unbookmark(batch.get("bookmarks", []))
     write_private(ADDED, json.dumps(past[:-1]))
     return count + len([f for f in same if not f.endswith(".fzi")]), kept
