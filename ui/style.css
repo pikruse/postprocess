@@ -217,13 +217,6 @@ h4.name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: now
   font: 12px/1.6 ui-monospace, "SF Mono", monospace; }
 
 /* ── Settings ── */
-body:not(.noYouTube) .noYt, .noYouTube .yt { display: none !important; }
-.noYouTube #beatsMode section.yt + section:not(.yt):nth-child(2) { border-top: 0; padding-top: 0; }
-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px 28px; border: 1px solid var(--edge); border-radius: 4px; background: var(--bg); color: var(--ink); }
-dialog::backdrop { background: color-mix(in srgb, #140a08 55%, transparent); }
-dialog h2 { font-size: 24px; margin-bottom: 14px; }
-dialog section { display: grid; gap: 12px; padding: 16px 0 18px; border-top: 1px solid var(--rule); }
-dialog a { color: inherit; }
 #themes { display: grid; grid-template-columns: repeat(3, 1fr); }
 #themes label { position: relative; text-align: center; cursor: pointer; }
 #themes input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -231,6 +224,13 @@ dialog a { color: inherit; }
 #themes label:first-child span { border-radius: 3px 0 0 3px; margin-left: 0; } #themes label:last-child span { border-radius: 0 3px 3px 0; }
 #themes input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
 #themes input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+body:not(.noYouTube) .noYt, .noYouTube .yt { display: none !important; }
+.noYouTube #beatsMode section.yt + section:not(.yt):nth-child(2) { border-top: 0; padding-top: 0; }
+dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px 28px; border: 1px solid var(--edge); border-radius: 4px; background: var(--bg); color: var(--ink); }
+dialog::backdrop { background: color-mix(in srgb, #140a08 55%, transparent); }
+dialog h2 { font-size: 24px; margin-bottom: 14px; }
+dialog section { display: grid; gap: 12px; padding: 16px 0 18px; border-top: 1px solid var(--rule); }
+dialog a { color: inherit; }
 .foot { position: sticky; bottom: -24px; margin-bottom: -24px; display: flex; align-items: center; gap: 12px; background: var(--bg); border-top: 1px solid var(--rule); padding: 18px 0 24px; }
 .foot small { margin-right: auto; }
 #quitting { width: min(430px, calc(100vw - 32px)); padding-bottom: 0; }
