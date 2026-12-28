@@ -15,7 +15,7 @@ from pathlib import Path
 
 from src import system
 
-NAME, VERSION = "Postprocess", "1.1.0-beta.2"        # with a "-beta.1" it's a pre-release, see docs/developers.md
+NAME, VERSION = "PostProcess", "1.1.0-beta.2"        # with a "-beta.1" it's a pre-release, see docs/developers.md
 ROOT = Path(__file__).resolve().parent.parent       # the code, with ui/ and fonts/
 
 DATA = system.APP_DATA / NAME
@@ -81,7 +81,7 @@ def _old_folder(search):
     """The folder Beat Uploader ran from, or None."""
     spots = [ROOT]
     if search and system.MAC:                       # the installed app is somewhere else, so ask Spotlight
-        for name in ("Beat Uploader.command", "Runout.command", "Postprocess.command"):
+        for name in ("Beat Uploader.command", "Runout.command", "PostProcess.command"):
             out = subprocess.run(["mdfind", f'kMDItemFSName == "{name}"'], capture_output=True, text=True).stdout
             spots += [Path(line).parent for line in out.splitlines()]
     return next((s for s in spots if (s / "auth").is_dir() or (s / ".env").is_file()), None)

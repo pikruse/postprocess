@@ -7,14 +7,14 @@
 3. Set the times, or leave them empty to post right after the upload.
 4. Click **Schedule**.
 
-Postprocess uploads each video to Buffer once and schedules it on every channel you picked. Buffer publishes it, so your computer can be
+PostProcess uploads each video to Buffer once and schedules it on every channel you picked. Buffer publishes it, so your computer can be
 off by then.
 
 **Just trying it out?** Tick **Save as drafts**. The posts show up in Buffer and nothing gets published.
 
 ## Cancel or retry
 
-**Cancel** stops a reel that hasn't gone to Buffer yet. If it's already scheduled on some platforms, Postprocess says which. Delete those
+**Cancel** stops a reel that hasn't gone to Buffer yet. If it's already scheduled on some platforms, PostProcess says which. Delete those
 in Buffer. **Retry** only does the platforms that are left, and reuses the upload.
 
 ## Instagram
@@ -39,10 +39,10 @@ Reel**. That covers every reel you schedule, trial reels included.
 Buffer holds a limited number of scheduled posts per channel: 10 on the free plan. A reel with a trial copy takes 2 on Instagram.
 The blocks under each channel show what's used and what's free.
 
-- **Hold the rest until slots free up:** the other reels wait in Postprocess and go out as earlier posts are published. Keep it open.
+- **Hold the rest until slots free up:** the other reels wait in PostProcess and go out as earlier posts are published. Keep it open.
   If you quit, they continue the next time you open it.
 - **Send only the reels that fit:** the others stay in the list. Click **Schedule** again later.
 
 A reel only goes out when every platform has room for it, so your platforms stay in step.
 
-Buffer also limits posts per day, such as 1 a day on YouTube. If a day is taken, Postprocess asks you to pick another one.
+Buffer also limits posts per day, such as 1 a day on YouTube. If a day is taken, PostProcess asks you to pick another one.

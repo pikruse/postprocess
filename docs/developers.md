@@ -11,7 +11,7 @@ pip install -r requirements.txt
 python gui.py
 ```
 
-On a Mac you can also double-click `Postprocess.command`. It shares settings with the installed app.
+On a Mac you can also double-click `PostProcess.command`. It shares settings with the installed app.
 
 The window is a web view on a page that `gui.py` makes. The page talks to a small server inside the app, which only answers to your
 own computer and stops when the window closes.
@@ -43,7 +43,7 @@ in the window, renders two videos, converts a project both ways, checks that it 
 
 1. Set `VERSION` in `src/app.py`, and the same version in the three download links in `readme.md`. The build fails if they differ. The links
    name a version because GitHub's `releases/latest` links skip pre-releases. The first release after 1.1.0-beta.2 also needs
-   `Postprocess` instead of `Runout` in the links' file names.
+   `PostProcess` instead of `Runout` in the links' file names.
 2. Merge when you're ready to do the next steps too. The links only work once the release is published.
 3. Push a tag with the same number: `git fetch && git tag v1.1.0-beta.1 origin/main && git push origin v1.1.0-beta.1`.
 4. The installers land in a draft, which only you can see. Open [Releases](https://github.com/pikruse/postprocess/releases), click the
@@ -93,4 +93,4 @@ The installers include these, each under its own license:
 - [shaperbox-importer](https://github.com/PhillipAmend/shaperbox-importer) (MIT, [license](../licenses/shaperbox-importer.txt)), which `src/shaperbox.py` is based on
 - [Oxanium](https://github.com/sevmeyer/oxanium) (SIL Open Font License)
 
-These are the main ones. `requirements.txt` lists the libraries Postprocess asks for.
+These are the main ones. `requirements.txt` lists the libraries PostProcess asks for.

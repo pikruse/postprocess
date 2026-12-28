@@ -4,11 +4,11 @@
 
 - **"Google hasn't verified this app":** it's your own project, so that's fine. Click **Advanced**, then the link to your app. If you
   see a **Continue** button, click that.
-- **"Access blocked":** your Google project is still in testing. Click **Cancel** in Postprocess, then do step 4 of
+- **"Access blocked":** your Google project is still in testing. Click **Cancel** in PostProcess, then do step 4 of
   [the YouTube setup](accounts.md#youtube) and sign in again.
 - **You have to sign in every week:** same cause, same fix.
-- **You closed the browser tab:** click **Open the page again** in Postprocess.
-- **The thumbnail isn't the one Postprocess made:** YouTube only allows that on [phone-verified channels](https://www.youtube.com/verify).
+- **You closed the browser tab:** click **Open the page again** in PostProcess.
+- **The thumbnail isn't the one PostProcess made:** YouTube only allows that on [phone-verified channels](https://www.youtube.com/verify).
 
 ## BeatStars
 
@@ -26,7 +26,7 @@
 ## Everything else
 
 - **The window doesn't open:** look at the end of the log, listed below.
-- **"macOS blocked access":** turn the folder on for Postprocess in **System Settings → Privacy & Security → Files and Folders**.
+- **"macOS blocked access":** turn the folder on for PostProcess in **System Settings → Privacy & Security → Files and Folders**.
 - **A converted project misses samples:** see [Ableton ↔ FL](projects.md).
 
 Still stuck? [Open an issue](https://github.com/pikruse/postprocess/issues) and paste the end of the log. Check it first for names or links
@@ -34,15 +34,15 @@ you'd rather keep private.
 
 ## Your files and logins
 
-Postprocess has no account and no server of its own, and it doesn't track you. Files only go to the services you connect.
+PostProcess has no account and no server of its own, and it doesn't track you. Files only go to the services you connect.
 
 | What | Mac | Windows |
 |---|---|---|
-| Settings and logins | `~/Library/Application Support/Postprocess` | `%LOCALAPPDATA%\Postprocess` |
-| Videos | `~/Movies/Postprocess` | `Videos\Postprocess` |
+| Settings and logins | `~/Library/Application Support/PostProcess` | `%LOCALAPPDATA%\PostProcess` |
+| Videos | `~/Movies/PostProcess` | `Videos\PostProcess` |
 | Backups of ShaperBox's library | `shaperbox`, in the folder above | `shaperbox`, in the folder above |
 | Converted projects | `~/Downloads` | `Downloads` |
-| Log | `~/Library/Logs/Postprocess.log` | `%LOCALAPPDATA%\Postprocess\Postprocess.log` |
+| Log | `~/Library/Logs/PostProcess.log` | `%LOCALAPPDATA%\PostProcess\PostProcess.log` |
 
-Don't share the first folder: your logins and Buffer key are in it. Only your own user account can read it. To start over, quit Postprocess
+Don't share the first folder: your logins and Buffer key are in it. Only your own user account can read it. To start over, quit PostProcess
 and delete it.

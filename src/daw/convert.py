@@ -147,7 +147,7 @@ def _build(model, find, folder, templates, progress, should_stop):
         rep["automation"] += [(t["name"], a["target"], a["points"]) for a in t["automation"]]
     rep["rebuild"] = {k: v for k, v in rep["rebuild"].items() if v}
 
-    song = {"title": model["title"], "comment": "Converted from an Ableton Live set by Postprocess. See Conversion report.md.", "tempo": tempo,
+    song = {"title": model["title"], "comment": "Converted from an Ableton Live set by PostProcess. See Conversion report.md.", "tempo": tempo,
             "patterns": patterns, "channels": channels, "items": items, "inserts": inserts, "rows": [{"name": t["name"], "color": t["color"]} for t in strips]}
     return song, rep
 

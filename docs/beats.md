@@ -1,19 +1,19 @@
 # Beats
 
 1. Drop your beats anywhere in the window. mp3, wav, flac, aiff, m4a and ogg work.
-2. Check each beat's BPM, producers and tags. Leave the BPM empty and Postprocess detects it. It always detects the key.
+2. Check each beat's BPM, producers and tags. Leave the BPM empty and PostProcess detects it. It always detects the key.
 3. Set publish times, or leave them empty to publish right away.
 4. Click **Upload**. If you aren't signed in yet, that comes first. Then you can leave it running.
 
-Name files like `NightDrive 140 pk.mp3` and Postprocess fills in the name, BPM and producer.
+Name files like `NightDrive 140 pk.mp3` and PostProcess fills in the name, BPM and producer.
 
 ## While it runs
 
-- Beats are done one at a time. You can minimize Postprocess. Your computer stays awake, and you get a notification for each beat.
+- Beats are done one at a time. You can minimize PostProcess. Your computer stays awake, and you get a notification for each beat.
 - **Cancel** stops one beat, and **Cancel all** stops everything in the list. A half-finished upload never shows up on YouTube, and
-  a half-made BeatStars track is deleted. A beat that was already published on BeatStars stays there, and Postprocess tells you.
+  a half-made BeatStars track is deleted. A beat that was already published on BeatStars stays there, and PostProcess tells you.
 - **Retry** starts a cancelled or failed beat again. A finished video isn't rendered twice.
-- If you close the window too early, Postprocess asks first.
+- If you close the window too early, PostProcess asks first.
 
 ## Schedule
 
@@ -23,16 +23,16 @@ Name files like `NightDrive 140 pk.mp3` and Postprocess fills in the name, BPM a
 
 ## Titles, tags and producers
 
-- Postprocess writes the YouTube title until you edit it.
-- **Tags for every beat** fills in all of them, and you can change single beats. The box starts empty each time you open Postprocess.
+- PostProcess writes the YouTube title until you edit it.
+- **Tags for every beat** fills in all of them, and you can change single beats. The box starts empty each time you open PostProcess.
 - Separate producers with commas. `pk, frankii` becomes "prod pk and frankii".
 - Your name, socials, email and hashtags for the description are in **Settings**.
 
 ## BeatStars
 
 - Beats without a link are published on BeatStars first, and the new link goes into the YouTube description.
-- Postprocess fills in title, BPM, key and tags. Genre, moods and prices come from your BeatStars account.
-- BeatStars needs 320 kbps mp3s, so Postprocess converts other files.
+- PostProcess fills in title, BPM, key and tags. Genre, moods and prices come from your BeatStars account.
+- BeatStars needs 320 kbps mp3s, so PostProcess converts other files.
 - To use links you already have, copy them all, one per line, and paste them into the first beat's link box. They fill in from top
   to bottom.
 
@@ -40,10 +40,10 @@ Name files like `NightDrive 140 pk.mp3` and Postprocess fills in the name, BPM a
 
 ![A video in its calm intro and in the drop](video.jpg)
 
-- Postprocess finds the intro, drops and breakdowns. Drops change the look exactly on a kick.
+- PostProcess finds the intro, drops and breakdowns. Drops change the look exactly on a kick.
 - The bar along the bottom shows the whole beat, so viewers see the next drop coming.
 - **Show prompts** adds three short lines: the purchase link after the first drop, a question for the comments in the breakdown,
   and "Subscribe" at the end. Beats under 45 seconds get none.
 - The thumbnail is a frame from the drop with the beat's name. YouTube only accepts it on
   [phone-verified channels](https://www.youtube.com/verify).
-- **Render only, don't upload** keeps the video on your computer, in `Movies/Postprocess` on a Mac and `Videos\Postprocess` on Windows.
+- **Render only, don't upload** keeps the video on your computer, in `Movies/PostProcess` on a Mac and `Videos\PostProcess` on Windows.

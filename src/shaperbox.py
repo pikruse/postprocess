@@ -201,7 +201,7 @@ def _connect():
             raise Problem("ShaperBox's library is damaged, so nothing was changed")
         for table, columns in COLUMNS.items():
             if [r[1] for r in con.execute(f"PRAGMA table_info({table})")] != columns:
-                raise Problem("This version of ShaperBox keeps its library in a way Postprocess doesn't know, so nothing was changed. "
+                raise Problem("This version of ShaperBox keeps its library in a way PostProcess doesn't know, so nothing was changed. "
                               "Save the presets as .fxp instead")
     except BaseException:
         con.close()

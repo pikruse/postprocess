@@ -1,12 +1,12 @@
 ; packaging/windows/postprocess.iss
-; dist\postprocess (from postprocess.spec) → dist\Postprocess-Setup.exe:  iscc /DVersion=1.0.0 packaging\windows\postprocess.iss
+; dist\postprocess (from postprocess.spec) → dist\PostProcess-Setup.exe:  iscc /DVersion=1.0.0 packaging\windows\postprocess.iss
 [Setup]
 AppId={{6E0B6C1C-6A0E-4B58-9C5B-2B7A7C0E3F51}
-AppName=Postprocess
+AppName=PostProcess
 AppVersion={#Version}
 AppPublisher=prod_pk
 AppPublisherURL=https://github.com/pikruse/postprocess
-DefaultDirName={autopf}\Postprocess
+DefaultDirName={autopf}\PostProcess
 ; Just for this user, so nobody needs an administrator password
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
@@ -23,7 +23,7 @@ Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
 OutputDir=..\..\dist
-OutputBaseFilename=Postprocess-Setup
+OutputBaseFilename=PostProcess-Setup
 
 [InstallDelete]
 ; Leftovers of an older version would be loaded along with the new one
@@ -37,12 +37,12 @@ Type: files; Name: "{autodesktop}\Runout.lnk"
 Source: "..\..\dist\postprocess\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Tasks]
-Name: desktop; Description: "Put Postprocess on the desktop"
+Name: desktop; Description: "Put PostProcess on the desktop"
 
 [Icons]
-; src/system.py sends notifications as "Postprocess", which Windows looks up here
-Name: "{autoprograms}\Postprocess"; Filename: "{app}\postprocess.exe"; AppUserModelID: "Postprocess"
-Name: "{autodesktop}\Postprocess"; Filename: "{app}\postprocess.exe"; AppUserModelID: "Postprocess"; Tasks: desktop
+; src/system.py sends notifications as "PostProcess", which Windows looks up here
+Name: "{autoprograms}\PostProcess"; Filename: "{app}\postprocess.exe"; AppUserModelID: "PostProcess"
+Name: "{autodesktop}\PostProcess"; Filename: "{app}\postprocess.exe"; AppUserModelID: "PostProcess"; Tasks: desktop
 
 [Run]
-Filename: "{app}\postprocess.exe"; Description: "Open Postprocess"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\postprocess.exe"; Description: "Open PostProcess"; Flags: postinstall nowait skipifsilent

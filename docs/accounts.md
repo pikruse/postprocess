@@ -24,14 +24,14 @@ Google may suggest that you get the app verified. You don't need that for your o
 
 **Sign in**
 
-1. In Postprocess, open **Settings**. Under YouTube, click **Choose client file** and pick the JSON file.
+1. In PostProcess, open **Settings**. Under YouTube, click **Choose client file** and pick the JSON file.
 2. Click **Sign in to YouTube**. Your browser opens.
 3. Google says it hasn't verified the app. That's right, because it's yours. Click **Advanced**, then the link to your app.
 4. Tick both boxes: one is for uploading, the other lets **Continue my schedule** see your scheduled videos.
 
-Postprocess comes back to the front when you're signed in.
+PostProcess comes back to the front when you're signed in.
 
-**Already set up, and signed out every week?** Do step 4 of the first list, then sign out in Postprocess and sign in once more.
+**Already set up, and signed out every week?** Do step 4 of the first list, then sign out in PostProcess and sign in once more.
 
 ## BeatStars
 
@@ -41,11 +41,11 @@ Postprocess comes back to the front when you're signed in.
 
 To use another account, click **Disconnect** in the **Beats** tab first.
 
-BeatStars has no official way for apps to upload, so Postprocess works BeatStars Studio in Chrome for you, in the background. Their
+BeatStars has no official way for apps to upload, so PostProcess works BeatStars Studio in Chrome for you, in the background. Their
 terms limit automated tools, so using this is your call. To leave it out, untick **Publish beats that have no link yet**.
 
 ## Buffer
 
 1. Make a [Buffer](https://buffer.com) account and connect TikTok, YouTube, and Instagram (a business or creator account).
 2. [Create an API key](https://publish.buffer.com/settings/api).
-3. In Postprocess, click **Connect Buffer**, paste the key and click **Save**. Postprocess checks with Buffer that the key works.
+3. In PostProcess, click **Connect Buffer**, paste the key and click **Save**. PostProcess checks with Buffer that the key works.

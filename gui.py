@@ -1,5 +1,5 @@
 # gui.py
-"""Postprocess: the window's page, and the queues that do the work behind it.
+"""PostProcess: the window's page, and the queues that do the work behind it.
 
     python gui.py                 # opens the window
     python gui.py --no-window     # only the server (for tests)
@@ -1058,7 +1058,7 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/quit":
             self._json({"ok": True})
             threading.Thread(target=_quit).start()      # not daemon: it outlives the server it stops
-        elif parsed.path == "/api/show":    # someone opened Postprocess a second time
+        elif parsed.path == "/api/show":    # someone opened PostProcess a second time
             if _window:
                 _window.show()
             self._json({"ok": True})
@@ -1177,7 +1177,7 @@ class Handler(BaseHTTPRequestHandler):
         if any(p in ("", ".", "..") or "\\" in p or "\0" in p for p in parts):
             _bad("bad file name")
         if os.path.splitext(parts[-1])[1].lower() not in PROJECT_EXTS:
-            _bad(f"{parts[-1]} isn't something Postprocess can use here")
+            _bad(f"{parts[-1]} isn't something PostProcess can use here")
         path = os.path.join(self._batch_dir(q), *parts)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         self._write_body(path, parts[-1], size)
@@ -1490,7 +1490,7 @@ def main():
 
 
 def _show_running(port):
-    """Is Postprocess open already? Then bring its window to the front."""
+    """Is PostProcess open already? Then bring its window to the front."""
     try:
         with urlopen(Request(f"http://127.0.0.1:{port}/api/show", method="POST"), timeout=3) as r:
             return r.status == 200
@@ -1499,7 +1499,7 @@ def _show_running(port):
 
 
 def _ask_browser_for_old_choices(url):
-    """Postprocess used to be a browser tab, and its page choices were kept by the browser. Someone who has
+    """PostProcess used to be a browser tab, and its page choices were kept by the browser. Someone who has
     settings but no choices comes from there: open a small page once that hands them over."""
     if app.PAGE.exists():
         return

@@ -98,7 +98,7 @@ async function account(path, what) {
 // Signs in if that's needed, and waits for it. false: it didn't happen, and the page says why
 async function signIn(what) {
   if (accounts[what].state !== 'waiting') await account('sign_in', what);
-  say(what === 'youtube' ? 'Sign in to YouTube in your browser. Postprocess goes on when you\'re done' : 'Log in to BeatStars in the Chrome window. Postprocess goes on when you\'re done');
+  say(what === 'youtube' ? 'Sign in to YouTube in your browser. PostProcess goes on when you\'re done' : 'Log in to BeatStars in the Chrome window. PostProcess goes on when you\'re done');
   while (accounts[what].state === 'waiting') await new Promise(ok => setTimeout(ok, 300));
   if (accounts[what].state === 'in') { say(`${ACCOUNTS[what].name} is connected`); return true; }
   say(accounts[what].problem || `You're not signed in to ${ACCOUNTS[what].name}, so nothing was started`, true);
@@ -631,7 +631,7 @@ $('start').onclick = async () => {
         it.beatstars = it.beatstars || (bsUp ? '' : defLink);
       });
     }
-    if (pending.every(it => it.jobId)) say('All queued. You can minimize Postprocess, a notification tells you when each one is done');
+    if (pending.every(it => it.jobId)) say('All queued. You can minimize PostProcess, a notification tells you when each one is done');
   } finally {
     sending = false; render();
   }
@@ -947,7 +947,7 @@ $('rstart').onclick = async () => {
       await send(it, '/api/submit_reel', params, renderReels,
         () => { it.igMode = effIg(it); it.channels = chans; it.draft = draft; it.trialDelay = delay; });
     }
-    if (toSend.every(it => it.jobId)) say(note || 'All queued. You can minimize Postprocess, uploads keep going');
+    if (toSend.every(it => it.jobId)) say(note || 'All queued. You can minimize PostProcess, uploads keep going');
   } finally {
     sending = false;
     renderReels();
@@ -1268,7 +1268,7 @@ $('ytFile').onchange = async () => {
   $('ytFile').value = '';
   try { if (file) { showSettings(await post('/api/youtube_client', {}, file)); await poll(); } $('settingsNotice').textContent = ''; } catch (e) { settingsFailed(e); }
 };
-$('version').textContent = 'Postprocess ' + HERE.version;
+$('version').textContent = 'PostProcess ' + HERE.version;
 
 // ═══════════════ Page-wide ═══════════════
 function setMode(m) {
@@ -1344,7 +1344,7 @@ $('clearDone').onclick = async () => {
 function askToQuit() {
   const going = items.concat(reels, projects, presets).filter(it => it.jobId && isActive(it.status)), held = going.filter(it => reels.includes(it)).length;
   $('quitTitle').textContent = `Still working on ${plural(going.length, 'thing')}`;
-  $('quitText').textContent = [going.length > held ? "Beats, projects and presets that aren't done are cancelled." : '', held ? 'Reels continue the next time you open Postprocess.' : ''].join(' ').trim();
+  $('quitText').textContent = [going.length > held ? "Beats, projects and presets that aren't done are cancelled." : '', held ? 'Reels continue the next time you open PostProcess.' : ''].join(' ').trim();
   if (!$('quitting').open) $('quitting').showModal();
 }
 $('quitNot').onclick = () => $('quitting').close();

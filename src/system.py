@@ -97,7 +97,7 @@ def open_url(url):
 class LocalServer(ThreadingHTTPServer):
     """A web server only this computer can reach."""
     daemon_threads = True
-    # On Windows this setting would let a second Postprocess take over the port of the first
+    # On Windows this setting would let a second PostProcess take over the port of the first
     allow_reuse_address = not WINDOWS
 
     def server_bind(self):
@@ -109,18 +109,18 @@ class LocalServer(ThreadingHTTPServer):
 
 # ── Notifications ────────────────────────────────────────────
 
-# 'Postprocess' is the ID the installer gives the Start menu shortcut; Windows only shows notes from IDs it knows
+# 'PostProcess' is the ID the installer gives the Start menu shortcut; Windows only shows notes from IDs it knows
 _TOAST = """
 $m = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 $x = $m::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText01)
 [void]$x.GetElementsByTagName('text')[0].AppendChild($x.CreateTextNode($env:POSTPROCESS_NOTE))
-$m::CreateToastNotifier('Postprocess').Show([Windows.UI.Notifications.ToastNotification]::new($x))
+$m::CreateToastNotifier('PostProcess').Show([Windows.UI.Notifications.ToastNotification]::new($x))
 """
 
 
 def notify(text):
     if MAC:
-        cmd = ["osascript", "-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "Postprocess"', "-e", "end run", text]
+        cmd = ["osascript", "-e", "on run argv", "-e", 'display notification (item 1 of argv) with title "PostProcess"', "-e", "end run", text]
     elif WINDOWS:
         cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", _TOAST]
     else:

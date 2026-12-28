@@ -21,8 +21,8 @@ def available():
     if winforms.renderer == "edgechromium":
         return True
     import ctypes
-    ctypes.windll.user32.MessageBoxW(None, "Postprocess needs Microsoft's WebView2, which is missing on this computer. Its download page "
-                                     "opens when you close this message. Install it, then open Postprocess again.", app.NAME, 0x30)
+    ctypes.windll.user32.MessageBoxW(None, "PostProcess needs Microsoft's WebView2, which is missing on this computer. Its download page "
+                                     "opens when you close this message. Install it, then open PostProcess again.", app.NAME, 0x30)
     system.open_url(WEBVIEW2)
     return False
 

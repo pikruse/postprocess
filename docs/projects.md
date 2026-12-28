@@ -2,7 +2,7 @@
 
 ![An FL project converted to Ableton Live](projects.jpg)
 
-1. Drop a project from either program. Postprocess works out the direction.
+1. Drop a project from either program. PostProcess works out the direction.
 2. Click **Convert**.
 3. Click **Open in Live** or **Open in FL Studio**.
 

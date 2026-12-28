@@ -1,8 +1,8 @@
 # packaging/smoke.py
-"""Use a running Postprocess the way a person would, and check what it makes.
+"""Use a running PostProcess the way a person would, and check what it makes.
 
     python packaging/smoke.py --start dist/postprocess/postprocess       # start this build, test it, quit it
-    python packaging/smoke.py --app "/Applications/Postprocess.app/Contents/MacOS/postprocess"      # test the installed app, already open
+    python packaging/smoke.py --app "/Applications/PostProcess.app/Contents/MacOS/postprocess"      # test the installed app, already open
 
 Renders two beats (mp3 and m4a), converts a small FL project to Ableton and back, saves settings,
 and quits. It changes the settings of whoever runs it, so it's meant for the build machines.
@@ -138,7 +138,7 @@ def main():
         assert e.code == 403
 
     page = app.get("/")
-    assert "<title>Postprocess</title>" in page and "__HERE__" not in page and "ember" in page
+    assert "<title>PostProcess</title>" in page and "__HERE__" not in page and "ember" in page
     assert "showSettings" in app.get("/ui/app.js")
 
     # Only Buffer can say that a key is wrong, so this also shows that the app reaches it and trusts its certificate

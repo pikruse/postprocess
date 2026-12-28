@@ -1,6 +1,6 @@
 # packaging/postprocess.spec
-# Everything Postprocess needs, Python included:  pyinstaller packaging/postprocess.spec
-# → dist/postprocess, and on a Mac also dist/Postprocess.app
+# Everything PostProcess needs, Python included:  pyinstaller packaging/postprocess.spec
+# → dist/postprocess, and on a Mac also dist/PostProcess.app
 import os
 import sys
 
@@ -25,8 +25,8 @@ exe = EXE(PYZ(a.pure), a.scripts, [("X utf8_mode=1", None, "OPTION")], exclude_b
           console=not (mac or windows), icon=f"{root}/packaging/icon.{'icns' if mac else 'ico'}")
 folder = COLLECT(exe, a.binaries, a.datas, name="postprocess")
 if mac:
-    why = "Postprocess reads and saves beats and projects here."
-    BUNDLE(folder, name="Postprocess.app", icon=f"{root}/packaging/icon.icns", bundle_identifier="io.github.pikruse.postprocess",
+    why = "PostProcess reads and saves beats and projects here."
+    BUNDLE(folder, name="PostProcess.app", icon=f"{root}/packaging/icon.icns", bundle_identifier="io.github.pikruse.postprocess",
            version=VERSION.split("-")[0],          # macOS only takes numbers here
            info_plist={
                "CFBundleDisplayName": NAME,
