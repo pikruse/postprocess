@@ -182,7 +182,7 @@ function updateFrame() {
     const span = dates.length && (fmtDay(dates[0]) === fmtDay(dates[dates.length - 1]) ? fmtDay(dates[0])
       : `${fmtDay(dates[0])} to ${fmtDay(dates[dates.length - 1])}`);
     credit = mode === 'projects' ? 'FL projects become Ableton projects, and the other way around'
-      : mode === 'presets' ? ({ library: 'If ShaperBox presets are in it, close Ableton and other music programs first', fl: 'FL Studio can stay open' }[$('sto').value] || `They become .${$('sto').value} files`)
+      : mode === 'presets' ? ($('sto').value === 'library' ? 'If ShaperBox presets are in it, close Ableton and other music programs first' : `They become .${$('sto').value} files`)
       : mode === 'beats' && skips() ? `The ${pending.length === 1 ? 'video is' : 'videos are'} saved in ${HERE.renders}`
       : !dates.length ? `No publish times yet, so ${pending.length === 1 ? 'it goes' : 'they go'} out right away`
       : dates.length === pending.length ? `Publishing ${span}` : `${dates.length} of ${pending.length} scheduled, ${span}`;
