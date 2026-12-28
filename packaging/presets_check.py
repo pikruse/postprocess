@@ -1,0 +1,272 @@
+# packaging/presets_check.py
+"""Put made-up presets of every kind into made-up plugin libraries and a made-up FL Studio, and take them out again. Touches nothing of yours.
+
+    python packaging/presets_check.py
+"""
+import base64
+import contextlib
+import json
+import struct
+import sys
+import tempfile
+import zipfile
+import zlib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import shaperbox_check
+from grossbeat_check import refused, state as gross_state
+from src import fst, presets, shaperbox, system
+from src.daw.flp import Events, events
+from src.daw.wrapper import id_to_guid, join
+
+HIVE, SERUM, NEXUS = "D39D5B69D6AF42FA1234567868495645", "56535458667358736572756D00000000", "ABCDEF019182FAEB726546584E455855"
+
+
+def wrapped(name, chunk, vst2="", vst3="", form=0):
+    """What FL saves for a VST. form: how it wraps the plugin's part."""
+    head = b"\xf7\xff\xff\xff\x0d" + b"\xfe\xff\xff\xff" * (form == 0) + struct.pack("<I", len(chunk)) + bytes(8)
+    data = struct.pack("<I", 1) + join([(1, bytes(64)), (3, chunk)]) if form == 2 else head + chunk + b"\1\2"
+    fields = [(50, bytes(16)), (51, vst2.encode()[::-1])] if vst2 else [(50, bytes(16)), (52, id_to_guid(vst3))]
+    return fst.WRAPPER, struct.pack("<I", 11) + join(fields + [(53, data), (54, name.encode()), (55, b"C:\\somewhere.dll")])
+
+
+def save(*plugins, kind=fst.PLUGIN, synth=True):
+    """An .fst like FL makes: [(name, state)]."""
+    e = Events()
+    e.data(199, b"24.1.2\0"); e.num(159, 5); e.num(28, 3)
+    for name, state in plugins:
+        e.text(201, name); e.data(212, struct.pack("<13I", 0, 0, 2, 0, 0x151 if synth else 0x141, *[0] * 8)); e.num(155, 0); e.data(213, state)
+        if kind == fst.MIXER:
+            e.num(98, 1)
+    return b"FLhd" + struct.pack("<IHHH", 6, kind, 1, 96) + b"FLdt" + struct.pack("<I", len(e.buf)) + bytes(e.buf)
+
+
+def serum(mark):
+    return zlib.compress(b"serum " + mark.encode() * 50, 1)
+
+
+def hive(mark, name="Hive"):
+    return f"/*@Meta\n\nAuthor:\n'{mark}'\n\n*/\n\n#AM={name}\n#Vers=200\n#cm=main\nCcOp=100\n// DON'T TOUCH THIS\nabc\n".encode() + b"\0\0"
+
+
+def spire(mark, count=725):
+    values = [n / 1000 for n in range(count)]
+    state = {"preset": {"params": values, "current": 0}, "preset_meta": {"name": mark, "author": "é", "vendor": "", "bank": "B", "notes": "", "icon": "", "tags": ["Bass"]}}
+    z = zlib.compressobj(wbits=-15)
+    return base64.b64encode(z.compress(json.dumps(state).encode()) + z.flush()) + b"\0"
+
+
+def bank(sounds, mark=b"a"):
+    return b"SVZa" + bytes(92) + zlib.compress(mark * 32 + bytes(23168 * sounds))
+
+
+def settings(home, music):
+    """FL's own registry, where a Mac has it."""
+    key = lambda name, inside: f'<Key Name="{name}">{inside}</Key>'
+    value = lambda name, text: f'<Value Name="{name}" Type="2">{text}</Value>'
+    plugins = key("VST", key("Serum", value("Name", "Serum")) + key("Spire-1.5", value("Name", "Spire-1.5"))) + key("VST3", "".join(
+        key("{%s-%s-%s-%s-%s}" % (i[:8], i[8:12], i[12:16], i[16:20], i[20:]), value("Name", name)) for i, name in ((HIVE, "Hive"), (SERUM, "Serum"), (NEXUS, "Nexus"))))
+    text = key("Software", key("Image-Line", key("Shared", key("Paths", value("Shared data", f"{music}/")) + key("Plugins", key("Fruity wrapper", key("Plugins", plugins))))))
+    f = home / "Library/Preferences/Image-Line/reg.xml"
+    f.parent.mkdir(parents=True)
+    f.write_text(f'<?xml version="1.0" encoding="utf-8"?>\n<XMLReg><Key Name="Key1">{key("HKEY_CURRENT_USER", text)}</Key></XMLReg>', encoding="utf-8")
+
+
+def windows_registry(tmp):
+    """The same as settings(), in a key of its own in the real registry."""
+    import winreg
+    real, fst.SETTINGS = fst.SETTINGS, ("Software", "PostProcess check")
+    made = {"Paths": ("Shared data", str(tmp / "FL é")), r"Plugins\Fruity wrapper\Plugins\VST\Serum": ("Name", "Serum"),
+            r"Plugins\Fruity wrapper\Plugins\VST3\{%s-%s-%s-%s-%s}" % (HIVE[:8], HIVE[8:12], HIVE[12:16], HIVE[16:20], HIVE[20:]): ("Name", "Hive")}
+    try:
+        for key, (name, value) in made.items():
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, "\\".join((*fst.SETTINGS, key))) as k:
+                winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
+        assert fst.folder() is None
+        (tmp / "FL é/FL Studio").mkdir(parents=True)
+        assert fst.folder() == tmp / "FL é/FL Studio/Presets"
+        assert fst.Plugins().vst3 == {HIVE: "Hive"} and fst.Plugins().first[True] == ["Serum", "Hive"]
+    finally:
+        def delete(path):
+            with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as k:
+                inside = [winreg.EnumKey(k, n) for n in range(winreg.QueryInfoKey(k)[0])]
+                for name in inside:
+                    delete(f"{path}\\{name}")
+            with contextlib.suppress(OSError):
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
+        delete("\\".join(fst.SETTINGS))
+        fst.SETTINGS = real
+
+
+def where_fl_is(tmp):
+    """FL's settings say where its folder is and which plugins it knows. Leaves fst pointing at the made-up ones."""
+    real, home, music = (Path.home, system.WINDOWS), tmp / "home", tmp / "Music é"
+    fst.folder(); fst.Plugins()                                 # the real ones: they only have to run here
+    if system.WINDOWS:
+        windows_registry(tmp)
+    try:
+        Path.home, system.WINDOWS = staticmethod(lambda: home), False
+        assert fst.folder() is None and not fst.Plugins().vst3
+        settings(home, music)
+        assert fst.folder() == music / "FL Studio/Presets"
+        known = fst.Plugins()
+    finally:
+        Path.home, system.WINDOWS = real
+    assert known.vst3 == {HIVE: "Hive", SERUM: "Serum", NEXUS: "Nexus"} and known.by_id("NEXU") == "Nexus" and known.by_id("XfsX") == "Serum"
+    fst.folder, fst.Plugins = lambda: music / "FL Studio/Presets", lambda: known
+    return music / "FL Studio"
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        for name in ("Serum", "Serum 2", "Spire", "Looperator", "Effectrix 2", "Nexus", "ZENOLOGY", "autochroma", "Hive"):
+            presets._folder(name)                               # the real ones: they only have to run here
+        libraries = tmp / "libraries"
+        presets._folder = lambda name: libraries / name if name not in ("Hive", "Diva") else libraries / "u-he" / name
+        presets.ADDED = tmp / "kept/presets.json"
+        shaperbox.LIBRARY, shaperbox.KEPT, shaperbox.open_hosts = tmp / "box", tmp / "kept/shaperbox", lambda: open_now
+        open_now = []
+        fl = where_fl_is(tmp)
+        quiet = {"log": lambda *_: None}
+
+        kits, one = tmp / "kits é", tmp / "one"
+        track = [("Fruity Reeverb 2", b"reverb"), ("Gross Beat", gross_state("in a track")), wrapped("Looperator", b"loop", "sbl1"), wrapped("FabFilter Pro-Q 3", b"eq", "FQ3p")]
+        sbl = struct.pack("<4I", 4, 15, 1, 2)
+        native = presets._fxp("as .fxp", b"XfsX", serum("native"))
+        for path, blob in {
+                "Kit A/Serum/One.fst": save(wrapped("Serum", serum("one"), "XfsX")), "Kit A/Serum/VST3.fst": save(wrapped("Serum", serum("vst3"), vst3=SERUM, form=1)),
+                "Kit A/Serum/Same.fxp": presets._fxp("another name", b"XfsX", serum("one")), "Kit A/Serum/Native.FXP": native, "Kit A/Serum/New.SerumPreset": b"XferJson\0{}",
+                "Kit A/Serum/Two inside.fst": save(wrapped("Serum", b"XferJson\0 a Serum 2 state", "XfsX")),
+                "Kit A/Hive.fst": save(wrapped("Hive", b"#pgm=init\n" + hive("one"), vst3=HIVE, form=2)), "Kit A/Same hive.h2p": hive("one"), "Kit A/Diva.h2p": hive("x", "Diva"),
+                "Kit A/Spire.fst": save(wrapped("Spire_x64_v1.5.11", spire("a"), "Spr2")), "Kit A/Old Spire.fst": save(wrapped("Spire_x64_v1.0.16", b"sbf old", "Spir")),
+                "Kit A/Native.spf2": b'{"parameters": {}}', "Kit A/Loop.sbL": sbl, "Kit A/Effectrix.sbe2": b"effectrix", "Kit A/Chroma.impreset": b"<?xml?><preset name='x'/>",
+                "Kit A/Bank.bin": bank(3), "Kit A/firmware.bin": b"not a bank", "Kit A/Nexus.fst": save(wrapped("reFX Nexus", b"NEXUS2 Bank", "NEXU")),
+                "Kit A/Nexus.fxp": presets._fxp("n", b"NEXU", b"nexus"), "Kit A/Sylenth.fxp": presets._fxp("s", b"Syl1", b"sylenth"),
+                "Presets/Sytrus.fst": save(("Sytrus", b"sytrus")), "Presets/Reverb.fst": save(("Fruity Reeverb 2", b"reverb"), synth=False),
+                "Presets/Purity.fst": save(wrapped("Purity", b"purity", "Puri")), "Presets/Trick.fst": save(wrapped("../../../Trick", b"trick", "Trck")),
+                "Kit B/Track.fst": save(*track, kind=fst.MIXER, synth=False), "Kit B/Reverb only.fst": save(track[0], kind=fst.MIXER, synth=False),
+                "Kit B/Channel.fst": save(wrapped("Purity", b"channel", "Puri"), kind=fst.CHANNEL), "Kit B/Shaper.fst": save(wrapped("ShaperBox 3", shaperbox_check.fst()[24:], "CGL3"), synth=False),
+                "Kit B/Beat.fst": save(("Gross Beat", gross_state("beat")), synth=False),
+                "Kit B/cut.fst": save(("Sytrus", b"sytrus" * 90))[:300], "Kit B/empty.fst": b"", "Kit B/cut beat.fst": save(("Gross Beat", gross_state("beat")[:-5])),
+                "Kit B/cut.fxp": native[:-9], "Kit B/cut.sbL": sbl[:-4], "Kit B/cut.bin": b"SVZa" + bytes(200), "Kit B/._One.fst": b"junk", "Kit B/patch.prt_omn": b"omnisphere"}.items():
+            (kits / path).parent.mkdir(parents=True, exist_ok=True)
+            (kits / path).write_bytes(blob)
+        with zipfile.ZipFile(kits / "Zipped kit.zip", "w") as z:
+            z.writestr("Inside/Zipped.fst", save(wrapped("Serum", serum("zipped"), "XfsX")))
+            z.writestr("Inside/Again.fst", save(wrapped("Serum", serum("one"), "XfsX")))
+            z.writestr("../../Out.fst", save(("Sytrus", b"out")))
+            z.writestr("__MACOSX/Inside/._Zipped.fst", b"junk")
+        (kits / "broken.zip").write_bytes(b"PK nothing")
+        broken = ["cut beat.fst", "cut.bin", "cut.fst", "cut.fxp", "cut.sbL", "empty.fst"]
+
+        # With no plugin and no FL Studio there's nowhere to go
+        assert "nowhere to put these" in refused(presets.run, kits / "Kit A/Serum", "Kit", **quiet)
+
+        for name in ("Serum 2", "Spire", "Looperator", "Effectrix 2", "ZENOLOGY", "autochroma"):
+            (libraries / name).mkdir(parents=True)
+        fl.mkdir(parents=True)
+        shaperbox_check.library()
+        before = {f for f in tmp.rglob("*")}
+        serum2, lists = libraries / "Serum 2", "Presets/Plugin presets"
+        want = {
+            serum2: {"Kit A/Native.fxp", "Kit A/New.SerumPreset", "Kit A/One.fxp", "Kit A/VST3.fxp", "Zipped kit/Zipped.fxp"},
+            libraries / "u-he/Hive": {"Kit A/Hive.h2p"}, libraries / "u-he/Diva": {"Kit A/Diva.h2p"}, libraries / "Spire": {"Kit A/Native.spf2", "Kit A/Spire.spf2"},
+            libraries / "Looperator": {"Kit A/Loop.sbL"}, libraries / "Effectrix 2": {"Kit A/Effectrix.sbe2"}, libraries / "autochroma": {"Kit A/Chroma.impreset"},
+            libraries / "ZENOLOGY": {"Bank.bin", "Bank.fzi"},
+            fl: {f"{lists}/Generators/Fruity Wrapper - Serum/Kit A/Two inside.fst", f"{lists}/Generators/Fruity Wrapper - Spire-1.5/Kit A/Old Spire.fst",
+                 f"{lists}/Generators/Fruity Wrapper - Nexus/Kit A/Nexus.fst", f"{lists}/VST/Nexus/Kit A/Nexus.fxp", f"{lists}/VST/Plugin Syl1/Kit A/Sylenth.fxp",
+                 f"{lists}/Generators/Sytrus/kits é/Sytrus.fst", f"{lists}/Generators/Sytrus/Zipped kit/Out.fst", f"{lists}/Effects/Fruity Reeverb 2/kits é/Reverb.fst",
+                 f"{lists}/Generators/Fruity Wrapper - Purity/kits é/Purity.fst", f"{lists}/Generators/Fruity Wrapper - .. .. .. Trick/kits é/Trick.fst",
+                 f"{lists}/Effects/Gross Beat/Kit B/Beat.fst", f"{lists}/Effects/Gross Beat/Kit B/Track.fst", f"{lists}/Effects/Fruity Wrapper - Looperator/Kit B/Track.fst",
+                 "Presets/Mixer presets/Kit B/Track.fst", "Presets/Mixer presets/Kit B/Reverb only.fst", "Presets/Channel presets/Kit B/Channel.fst"}}
+
+        def there():
+            return {place: {f.relative_to(place).as_posix() for f in place.rglob("*") if f.is_file()} for place in want}
+
+        # A folder with several packs: each gets a section with its name
+        found = presets.scan(kits, "kits é", packs=True)
+        assert sorted(name for name, _ in found.bad) == broken and dict(found.other) == {"Omnisphere": 1}, (found.bad, found.other)
+        assert found.repeats == 3 and not any(p.had for p in found.presets) and not found.places.closed
+        assert {p.plugin for p in found.presets if not p.place.here} == {"Purity", "../../../Trick", "Looperator"}, [p.plugin for p in found.presets if not p.place.here]
+        calls = iter([False] * 20)                              # stops in the middle
+        try:
+            presets.add(found, found.presets, "Kits", should_stop=lambda: next(calls, True), **quiet)
+            raise AssertionError("it should have stopped")
+        except presets.Cancelled:
+            assert {f for f in tmp.rglob("*")} == before
+        r = presets.add(found, found.presets, "Kits", **quiet)
+        assert there() == want, {k: (v ^ there()[k]) for k, v in want.items() if v != there()[k]}
+        assert r["added"] == len(found.presets) == 30 and not r["bad"] and not r["refused"] and shaperbox_check.rows() == [("Shaper", 59, "time,compressor")], r
+
+        # The files are what the plugins write themselves
+        a = serum2 / "Kit A"
+        assert (a / "Native.fxp").read_bytes() == native and (a / "New.SerumPreset").read_bytes() == b"XferJson\0{}"
+        made = (a / "One.fxp").read_bytes()
+        assert made[60:] == serum("one") and struct.unpack(">I", made[56:60])[0] == len(made) - 60 and made[28:56] == b"One".ljust(28, b"\0")
+        assert (libraries / "u-he/Hive/Kit A/Hive.h2p").read_bytes() == hive("one")
+        patch = json.loads((libraries / "Spire/Kit A/Spire.spf2").read_text(encoding="utf-8"))
+        assert list(patch) == ["author", "vendor", "bank", "notes", "icon", "favorite", "tags", "parameters"] and patch["tags"] == ["Bass", "", "", "", ""]
+        p = patch["parameters"]
+        assert len(p) == 722 and (p["mode"], p["poly"], p["pitch_fine"], p["mod_wheel"], p["anticlick"]) == (0, 0.001, 0.719, 0.721, 0.722) and patch["author"] == "é"
+        assert (libraries / "ZENOLOGY/Bank.fzi").read_bytes() == b"KoaFziFile00001 PG-ZNLGY" + bytes(24)
+        for f in (fl / lists).rglob("*.fst"):
+            blob = f.read_bytes()
+            assert blob[8] == fst.PLUGIN and [i for i, _ in events(blob)] == [199, 159, 28, 201, 212, 155, 213] and len(fst.read(blob)[1]) == 1, f
+
+        # Again: it has them all, also under other names and when only a header is different
+        found = presets.scan(kits, "kits é", packs=True)
+        assert all(p.had for p in found.presets), [p.name for p in found.presets if not p.had]
+        (one / "Renamed").mkdir(parents=True)
+        (one / "Renamed/Another name.fst").write_bytes((kits / "Kit A/Serum/One.fst").read_bytes())
+        r = presets.run(one, "One", **quiet)
+        assert (r["added"], r["had"], r["places"][0]["title"], r["output"]) == (0, 1, "Serum", None) and presets.last_added()["title"] == "Kits", r
+
+        # Undo takes out what it put in, unless it has changed since
+        assert presets.last_added()["count"] == 30
+        (a / "One.fxp").write_bytes(b"worked on"); (a / "Mine.fxp").write_bytes(b"mine")
+        open_now.append("FL Studio")
+        assert "Close FL Studio" in refused(presets.undo) and (a / "Native.fxp").exists()
+        open_now.clear()
+        assert presets.undo() == (29, 1) and presets.last_added() is None and "nothing to undo" in refused(presets.undo)
+        left = {f for f in tmp.rglob("*") if f.is_file()} - before
+        assert {f for f in left if "kept" not in f.parts} == {a / "One.fxp", a / "Mine.fxp", one / "Renamed/Another name.fst"}, left
+        (a / "One.fxp").unlink()
+
+        # One preset by itself, next to another with that name. Nothing is overwritten
+        r = presets.run(one, "Another name", **quiet)
+        assert Path(r["output"]) == serum2 / "User" and (serum2 / "User/Another name.fxp").exists()
+        (one / "Renamed/Another name.fst").write_bytes(save(wrapped("Serum", serum("different"), "XfsX")))
+        assert presets.run(one, "Another name", **quiet)["added"] == 1 and (serum2 / "User/Another name 2.fxp").read_bytes()[60:] == serum("different")
+        assert presets.undo() == (1, 0) == presets.undo() and (a / "Mine.fxp").exists() and not (serum2 / "User").exists()
+
+        # A dropped pack keeps its name. What was taken out of a mixer track isn't added a second time with the track
+        r = presets.run(kits / "Kit B", "My pack", **quiet)
+        assert {p.relative_to(fl / "Presets").as_posix() for p in fl.rglob("*.fst")} == {
+            "Mixer presets/My pack/Reverb only.fst", "Plugin presets/Effects/Gross Beat/My pack/Beat.fst", "Plugin presets/Effects/Gross Beat/My pack/Track.fst",
+            "Plugin presets/Effects/Fruity Wrapper - Looperator/My pack/Track.fst", "Channel presets/My pack/Channel.fst"} and r["added"] == 6, r
+        presets.undo()
+        assert not list(fl.rglob("*.fst")) and not shaperbox_check.rows()
+
+        # ShaperBox can say no without keeping the rest out
+        open_now.append("FL Studio")
+        r = presets.run(kits / "Kit B", "My pack", **quiet)
+        assert r["added"] == 5 and "Close FL Studio" in r["refused"] and not shaperbox_check.rows() and presets.undo() == (5, 0), r
+        (one / "Renamed/Another name.fst").write_bytes((kits / "Kit B/Shaper.fst").read_bytes())
+        assert "Close FL Studio" in refused(presets.run, one, "One", **quiet)
+        open_now.clear()
+
+        # A preset that changes between looking and adding, and a folder with nothing in it
+        found = presets.scan(kits / "Kit A/Serum", "Serum")
+        (kits / "Kit A/Serum/One.fst").write_bytes(b"gone")
+        r = presets.add(found, found.presets, "Serum", **quiet)
+        assert r["bad"] == ["One"] and r["added"] == len(found.presets) - 1, r
+        (tmp / "nothing").mkdir()
+        assert "no presets" in refused(presets.run, tmp / "nothing", "Nothing", **quiet)
+        assert "damaged" in refused(presets.run, kits / "Kit B/cut.fxp", "Cut", **quiet)
+    print(json.dumps({"presets": "fine"}))
+
+
+if __name__ == "__main__":
+    main()

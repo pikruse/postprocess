@@ -24,7 +24,7 @@ const MODES = {
   projects: { list: projects, noun: 'project', side: 'projectsMode', ul: 'pqueue', notice: 'pnotice', input: 'pfile',
               empty: 'Swap DAWs', hint: 'Drop an FL zip or .flp, or an Ableton folder, zip or .als' },
   presets: { list: presets, noun: 'preset pack', side: 'presetsMode', ul: 'squeue', notice: 'snotice', input: 'sfile',
-             empty: 'Presets', hint: 'For ShaperBox or Gross Beat: files, a folder or a zip' },
+             empty: 'Presets', hint: 'For any plugin: files, a folder or a zip' },
 };
 const AUDIO_RE = /\.(mp3|wav|flac|aiff?|m4a|ogg)$/i;
 const VIDEO_RE = /\.(mp4|mov|m4v|webm|avi)$/i;
@@ -236,7 +236,7 @@ function updateButtons() {
   $('start').textContent = nb ? `${verb} ${plural(nb, 'beat')}` : `${verb} beats`;
   $('rstart').textContent = draft ? (nr ? `Save ${plural(nr, 'draft')}` : 'Save drafts') : nr ? `Schedule ${plural(nr, 'reel')}` : 'Schedule reels';
   $('pstart').textContent = np ? `Convert ${plural(np, 'project')}` : 'Convert projects';
-  $('sstart').textContent = { library: 'Add presets', fl: 'Add to Gross Beat' }[$('sto').value] || `Save as .${$('sto').value}`;
+  $('sstart').textContent = $('sto').value === 'library' ? 'Add presets' : `Save as .${$('sto').value}`;
   $('sstart').disabled = sending || !ns;
   $('postNow').textContent = nb === 1 ? 'Post now' : 'Post first beat now';
   $('postNow').disabled = sending || !nb || skips();
@@ -1165,16 +1165,16 @@ $('plearn').onclick = async () => {
   loadInfo();
 };
 
-// ═══════════════ Presets (FL Studio → ShaperBox and Gross Beat) ═══════════════
+// ═══════════════ Presets (into the plugins they're for) ═══════════════
 const S_OPT_IDS = ['sto', 'ssaveTo'];
-const PRESET_RE = /\.(fst|fxp|vstpreset)$/i;
-let flFound = true;                                        // FL Studio was opened on this computer
+const PRESET_RE = /\.(fst|fxp|fxb|vstpreset|serumpreset|h2p|spf2|sbl|sbe2|impreset|bin)$/i;
+let presetInfo = { fl: true, shaperbox: true };            // what's on this computer
 
 function addPresets(name, parts) {
-  if (!/\.zip$/i.test(name) && !parts.length) return say(`There are no .fst, .fxp or .vstpreset files in "${name}"`, true);
+  if (!/\.zip$/i.test(name) && !parts.length) return say(`There are no presets in "${name}"`, true);
   const paths = parts.map(p => p.path).join('\n');
   if (!presets.some(it => it.name === name && !it.jobId && it.parts.map(p => p.path).join('\n') === paths))
-    presets.push({ isPreset: true, file: true, name, parts, title: name.replace(/\.(zip|fst|fxp|vstpreset)$/i, ''), jobId: null, status: 'ready', url: null, result: null });
+    presets.push({ isPreset: true, file: true, name, parts, title: name.replace(/\.zip$/i, '').replace(PRESET_RE, ''), jobId: null, status: 'ready', url: null, result: null });
   setMode('presets'); renderPresets();
 }
 // A folder with a Live set or an FL project is a project, even if there are presets in it too
@@ -1185,20 +1185,33 @@ function addFolder(name, parts) {
 }
 const presetFromServer = (jid, j) => ({ isPreset: true, file: null, name: j.filename, title: j.title, parts: [], jobId: jid, status: j.status, url: j.url, result: j.result });
 
+// How to find them, in the words the plugins use
+const LOOK = {
+  ShaperBox: "They're under MY PRESETS",
+  Serum: "Not there yet? Choose Rescan Folders on Disk in Serum's menu",
+  Spire: "Not there yet? Rescan the workspace in Spire's preset browser",
+  Looperator: 'Click the name of the preset at the top to see them',
+  'Effectrix 2': 'Click the name of the preset at the top to see them',
+  ZENOLOGY: "Restart your music program if ZENOLOGY was open",
+  Nexus: "They're under User presets",
+};
 function presetNotes(it) {
   const r = it.status === 'done' && it.result;
   if (!r) return [];
-  const notes = [], fl = r.to === 'fl' ? r : r.fl;           // r.fl: it had both kinds
-  if (r.to === 'library') notes.push({ text: r.added ? 'Open ShaperBox and look under MY PRESETS' : 'ShaperBox already had all of them' });
-  if (fl) notes.push({ text: fl.added ? `In FL Studio, open Gross Beat and right-click the preset arrows at the top of its window. ${fl.section ? `They're under "${fl.section}"` : "It's in that list"}. Not there yet? Restart FL Studio` : `Gross Beat already had ${fl.had === 1 ? 'it' : 'all of them'}` });
-  if (r.to === 'fxb') notes.push({ text: "In the separate Gross Beat plugin, click the menu in the bar at the bottom and choose Load VST preset/bank. FL Studio can't open these: choose Into Gross Beat in FL Studio for that" });
-  if (r.gross) notes.push({ text: `${plural(r.gross, 'Gross Beat preset')} left out` + (r.to === 'library' ? ", because FL Studio was never opened on this computer" : `. To use ${r.gross === 1 ? 'it' : 'them'}, choose Gross Beat under "Presets go" and add this again`) });
-  if (r.other) notes.push({ text: `${plural(r.other, 'file')} for other plugins left out` });
+  const notes = [], places = r.places || [], added = places.filter(p => p.added), fl = added.filter(p => !p.own), away = fl.filter(p => !p.here);
+  if (r.refused) notes.push({ text: `The ShaperBox presets weren't added: ${r.refused}`, kind: 'warn' });
+  for (const p of added.filter(p => p.own)) notes.push({ text: `${p.title}: ${plural(p.added, p.title === 'ZENOLOGY' ? 'bank' : 'preset')}, for every program. ${LOOK[p.title] || `Look in ${p.title}'s preset browser`}` });
+  if (fl.length) notes.push({ text: `FL Studio: ${some(fl.map(p => `${p.added} ${p.title}`), 5)}. ${fl.some(p => !/^(Mixer|Channel) presets$/.test(p.title)) ? 'Open the plugin there and right-click the preset arrows at the top of its window, or look under Plugin presets in the browser' : 'Look for them in the browser'}. Not there yet? Restart FL Studio` });
+  if (away.length) notes.push({ text: `FL Studio hasn't found ${away.length === 1 ? 'this plugin' : 'these plugins'} on this computer: ${some(away.map(p => p.title), 5)}. The presets only work with ${away.length === 1 ? 'it' : 'them'} installed` });
+  if (r.to === 'library' && !r.added && !r.refused) notes.push({ text: `You already had ${r.had === 1 ? 'it' : 'all of them'}` });
+  if (r.to === 'fxb') notes.push({ text: "In the separate Gross Beat plugin, click the menu in the bar at the bottom and choose Load VST preset/bank. FL Studio can't open these: choose Where they belong for that" });
+  if (r.gross) notes.push({ text: `${plural(r.gross, 'Gross Beat preset')} left out. To use ${r.gross === 1 ? 'it' : 'them'}, choose something else under "Presets go" and add this again` });
+  if (r.other && r.to === 'fxb') notes.push({ text: `${plural(r.other, 'file')} for other plugins left out` });
+  else if (r.other && Object.keys(r.other).length) notes.push({ text: `Nowhere to put these on this computer: ${some(Object.entries(r.other).map(([k, n]) => `${n} ${k}`), 5)}`, kind: 'warn' });
+  if (r.closed && r.closed.length) notes.push({ text: `macOS doesn't let PostProcess into ${r.closed.join(' and ')}. Allow it in System Settings, Privacy & Security, Files and Folders, and add this again`, kind: 'warn' });
   if (r.had && r.added) notes.push({ text: `${plural(r.had, 'preset')} ${r.had === 1 ? 'was' : 'were'} already there` });
   if (r.repeats) notes.push({ text: `${plural(r.repeats, 'repeat')} left out` });
-  const damaged = r.to === 'fxb' ? r.bad : fl ? fl.bad : [], unknown = r.to === 'fxb' || r.to === 'fl' ? [] : r.bad;
-  if (damaged.length) notes.push({ text: `Damaged, so it can't be used: ${some(damaged)}`, kind: 'warn' });
-  if (unknown.length) notes.push({ text: `No ShaperBox preset inside: ${some(unknown)}`, kind: 'warn' });
+  if (r.bad.length) notes.push({ text: `${r.to === 'fxb' || r.to === 'library' ? 'Damaged, so it can\'t be used' : 'No ShaperBox preset inside'}: ${some(r.bad)}`, kind: 'warn' });
   return notes;
 }
 function buildPresets(it) {
@@ -1211,7 +1224,7 @@ function buildPresets(it) {
     it.fields.push(() => {
       const r = it.status === 'done' && it.result;
       it.bars.hidden = !isWorking(it); acts.hidden = !r || !r.output;
-      meta.replaceChildren(...r ? [metaLine([plural(r.added + (r.fl ? r.fl.added : 0), 'preset'), r.to !== 'library' && r.to !== 'fl' && r.output.replace(/^\/Users\/[^/]+/, '~')])] : []);
+      meta.replaceChildren(...r ? [metaLine([plural(r.added, 'preset'), r.to !== 'library' && r.output.replace(/^\/Users\/[^/]+/, '~')])] : []);
     });
     body.append(it.bars, meta, acts);
   } else {
@@ -1224,12 +1237,13 @@ function buildPresets(it) {
 }
 const renderPresets = () => syncList($('squeue'), presets, buildPresets);
 function syncPresets() {
+  if (!$('sto').value) $('sto').value = 'library';           // a choice from an older version
   const to = $('sto').value;
-  $('slibrary').hidden = to !== 'library'; $('ssaveField').hidden = to === 'library' || to === 'fl';
-  $('sgross').textContent = to === 'fxb' ? "For the separate Gross Beat plugin for Windows. FL Studio's own Gross Beat can't open these. Each preset becomes a bank with all its slots. The plugin's trial version can't load them."
-    : to !== 'library' && to !== 'fl' ? '' : flFound ? "Gross Beat presets go into its list in FL Studio, as they are. A pack gets a section there with the pack's name."
-    : 'FL Studio was never opened on this computer, so there\'s nowhere to put Gross Beat presets.';
-  $('sgross').hidden = !$('sgross').textContent;
+  $('slibrary').hidden = to !== 'library'; $('ssaveField').hidden = to === 'library';
+  $('sgross').hidden = to !== 'fxb';
+  $('sfl').textContent = presetInfo.fl ? 'Any other .fst goes into FL Studio, into the list of its plugin.' : "FL Studio was never opened on this computer, so there's nowhere to put presets that only work there.";
+  $('sbox').textContent = presetInfo.shaperbox ? 'Close your music programs before you add ShaperBox presets. Its library is backed up first.'
+    : "ShaperBox 3 has no library on this computer yet. Open it once to add presets for it.";
   presets.forEach(it => it.sync && it.sync()); updateFrame();
 }
 $('sstart').onclick = async () => {
@@ -1255,15 +1269,13 @@ async function loadPresetInfo() {
   let r;
   try { r = await (await fetch('/api/preset/info')).json(); } catch (e) { return; }
   $('ssaveTo').placeholder = r.save_to;
-  flFound = r.fl; syncPresets();
-  $('slibraryHint').textContent = r.found ? 'ShaperBox presets go into ShaperBox, under MY PRESETS. For those, close Ableton, FL Studio and other music programs first. The library is backed up before anything changes.'
-    : "ShaperBox 3 has no library on this computer yet. Open ShaperBox once, or save the presets as files.";
+  presetInfo = r; syncPresets();
   $('sundoBox').hidden = !r.last;
   if (r.last) $('slast').textContent = `Added last: ${plural(r.last.count, 'preset')} from "${r.last.title}", ${fmtWhen(r.last.when * 1000)}`;
 }
 $('sundo').onclick = async () => {
   $('sundo').disabled = true;
-  try { const { count } = await post('/api/preset/undo', {}); say(`${plural(count, 'preset')} taken out of ShaperBox`); }
+  try { const { count, kept } = await post('/api/preset/undo', {}); say(`${plural(count, 'preset')} taken out again${kept ? `. ${kept} stayed, because ${kept === 1 ? 'it has' : 'they have'} changed since` : ''}`); }
   catch (e) { say(e.message, true); }
   $('sundo').disabled = false;
   loadPresetInfo();
@@ -1345,9 +1357,9 @@ const GUIDE = {
   projects: { what: 'Turn an Ableton Live project into an FL Studio one, or the other way around', page: 'projects.md', needs: [],
     steps: ['Drop a project from either program', 'Click Convert', 'Open the result. "Conversion report.md" inside it lists what you have to redo by hand'],
     note: 'No account needed. Your original project isn\'t changed.' },
-  presets: { what: 'Put ShaperBox and Gross Beat presets where they belong, without looking for folders', page: 'shaperbox.md', needs: [],
-    steps: ['Drop a folder, a zip or single presets', 'If ShaperBox presets are in it, close your music programs first', 'Click Add presets. ShaperBox\'s show up under MY PRESETS, and Gross Beat\'s in its preset list in FL Studio'],
-    note: 'No account needed. ShaperBox\'s library is backed up first, and Undo takes its presets out again.' },
+  presets: { what: 'Put presets into the plugins they\'re for, without looking for folders', page: 'presets.md', needs: [],
+    steps: ['Drop a folder, a zip or single presets, for any plugin', 'If ShaperBox presets are in it, close your music programs first', 'Click Add presets. Each one goes into its plugin\'s own library, or into FL Studio\'s list for that plugin'],
+    note: 'No account needed. Nothing you have is overwritten, and Undo takes them out again.' },
 };
 const tabName = m => document.querySelector(`#modes [data-mode=${m}]`).textContent;
 function guide(m) {                                       // m: the tab to explain. Without one, you pick

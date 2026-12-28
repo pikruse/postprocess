@@ -12,7 +12,7 @@ from src.app import NAME, VERSION
 
 mac, windows = sys.platform == "darwin", sys.platform == "win32"
 datas = [(f"{root}/{f}", f) for f in ("ui", "fonts")] + [(f"{root}/LICENSE", "."), (f"{root}/licenses", "licenses")]
-datas += [(f"{root}/src/daw/{f}", "src/daw") for f in ("wrappers.json", "vst3_ids.json", "live12.xml.gz")]
+datas += [(f"{root}/src/daw/{f}", "src/daw") for f in ("wrappers.json", "vst3_ids.json", "live12.xml.gz", "spire.txt")]
 binaries, hidden = [], ["pedalboard"]
 for package in ("librosa", "playwright", "imageio_ffmpeg"):
     d, b, h = collect_all(package)

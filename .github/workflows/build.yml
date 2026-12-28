@@ -56,6 +56,8 @@ jobs:
         run: python packaging/shaperbox_check.py
       - name: Turn made-up Gross Beat presets into banks
         run: python packaging/grossbeat_check.py
+      - name: Put made-up presets into made-up plugins and take them out again
+        run: python packaging/presets_check.py
       - name: Click through a beat in the window
         run: python packaging/window_check.py
       - name: Install it
@@ -104,6 +106,8 @@ jobs:
         run: python packaging/shaperbox_check.py
       - name: Turn made-up Gross Beat presets into banks
         run: python packaging/grossbeat_check.py
+      - name: Put made-up presets into made-up plugins and take them out again
+        run: python packaging/presets_check.py
       - name: Click through a beat in the window
         run: python packaging/window_check.py
       - name: Install it

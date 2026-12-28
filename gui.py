@@ -17,9 +17,8 @@ queue, so they never wait behind a render.
 Projects: an Ableton Live project becomes an FL Studio one, or the other way around (see
 src/daw/convert.py). Also its own queue.
 
-Presets: ShaperBox presets go into ShaperBox's library, or become another kind of preset file (see
-src/shaperbox.py). Gross Beat's go into FL Studio's list, or become banks (src/grossbeat.py). They share the projects'
-queue, because both take seconds.
+Presets: each one goes into the library of the plugin it's for, or into FL Studio's list (see src/presets.py). ShaperBox's and
+Gross Beat's can also become another kind of file. They share the projects' queue, because both take seconds.
 """
 
 import argparse
@@ -579,7 +578,8 @@ def _reel_worker():
 
 FL_PROJECTS = system.tilde(system.DOCUMENTS / "Image-Line/FL Studio/Projects")
 SAVE_FOLDER = system.tilde(system.DOWNLOADS)       # where conversions go when no folder is given
-PROJECT_EXTS = (".als", ".flp", ".fst", ".fxp", ".vstpreset", ".zip", ".wav", ".aif", ".aiff", ".flac", ".mp3", ".ogg", ".m4a")
+PROJECT_EXTS = (".als", ".flp", ".zip", ".wav", ".aif", ".aiff", ".flac", ".mp3", ".ogg", ".m4a",
+                ".fst", ".fxp", ".fxb", ".vstpreset", ".serumpreset", ".h2p", ".spf2", ".sbl", ".sbe2", ".impreset", ".bin")      # KINDS in presets.py
 BATCH_ID = re.compile(r"^[0-9a-f]{16}$")
 _learning = {"status": ""}        # "reading 40%" while learning plugins, then how it went
 
@@ -624,34 +624,28 @@ def _project_worker():
 
 
 def _presets(job, save_to, **how):
-    """Each preset goes where it belongs, unless the user wants files, or only Gross Beat's."""
-    from src import grossbeat, shaperbox
+    """Each preset goes where it belongs, unless the user wants files."""
+    from src import grossbeat, presets, shaperbox
     what = job["source"], job["title"]
-    if job["to"] == "fl":
-        return grossbeat.add(*what, **how)
+    if not job["to"]:
+        return presets.run(*what, **how)
     if job["to"] != "fxb":
         try:
-            result = shaperbox.run(*what, kind=job["to"], save_to=save_to, **how)
+            return shaperbox.run(*what, kind=job["to"], save_to=save_to, **how)
         except shaperbox.OnlyGrossBeat:
-            if not job["to"]:
-                return grossbeat.add(*what, **how)
-        else:
-            if result["gross"] and not job["to"] and grossbeat.fl_folder():
-                fl = grossbeat.add(*what, **how)
-                result.update(gross=0, fl={**fl, "other": 0}, output=fl["output"], bad=[f for f in result["bad"] if f not in fl["bad"]])
-            return result
+            pass
     return grossbeat.run(*what, save_to=save_to, **how)
 
 
 def _do_presets(job_id, job):
-    doing, stopping = "adding" if job["to"] in (None, "fl") else "saving", _stopper(job_id)
+    doing, stopping = "saving" if job["to"] else "adding", _stopper(job_id)
     _set_status(job_id, doing)
     try:
         result = _presets(job, save_to=job["save_to"], log=_log, should_stop=stopping,
                           progress=lambda f: _set_status(job_id, f"{doing} {int(f * 100)}%"))
         _let_go(job_id, "done", url=result["output"], result=result)
-        added = {"library": "added to ShaperBox" + " and Gross Beat" * ("fl" in result), "fl": "added to Gross Beat"}
-        system.notify(f"✓ {job['title']} {added.get(result['to']) or 'saved as .' + result['to']}")
+        n = result["added"]
+        system.notify(f"✓ {job['title']}: {n} preset{'' if n == 1 else 's'} {'saved as .' + result['to'] if job['to'] else 'added'}")
     except Exception as e:
         if stopping():
             _let_go(job_id, "cancelled")
@@ -663,10 +657,10 @@ def _do_presets(job_id, job):
 
 
 def _undo_presets():
-    from src import shaperbox
-    count = shaperbox.undo()
-    _log(f"Took {count} presets out of ShaperBox again")
-    return {"count": count, "last": shaperbox.last_added()}
+    from src import presets
+    count, kept = presets.undo()
+    _log(f"Took {count} presets out again" + (f", and left {kept} that have changed since" if kept else ""))
+    return {"count": count, "kept": kept, "last": presets.last_added()}
 
 
 def _learn_plugins(folder):
@@ -1066,9 +1060,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"plugins": known_plugins(), "learning": _learning["status"],
                         "save_to": SAVE_FOLDER, "fl_projects": FL_PROJECTS})
         elif path == "/api/preset/info":
-            from src import grossbeat, shaperbox
-            self._json({"found": (shaperbox.LIBRARY / "presets.db").is_file(), "fl": bool(grossbeat.fl_folder()), "save_to": SAVE_FOLDER,
-                        "last": shaperbox.last_added()})
+            from src import fst, presets, shaperbox
+            self._json({"shaperbox": (shaperbox.LIBRARY / "presets.db").is_file(), "fl": bool(fst.folder()), "save_to": SAVE_FOLDER,
+                        "last": presets.last_added()})
         elif path == "/api/settings":
             self._json(_settings())
         elif path == "/api/busy":
@@ -1259,7 +1253,7 @@ class Handler(BaseHTTPRequestHandler):
             "source": source,
             "filename": filename,
             "title": title,
-            "to": q["to"] if q.get("to") in ("fxp", "vstpreset", "fl", "fxb") else None,      # None: into ShaperBox and Gross Beat
+            "to": q["to"] if q.get("to") in ("fxp", "vstpreset", "fxb") else None,      # None: where they belong
             "save_to": self._save_folder(q),
             "status": "queued",
             "url": None,
