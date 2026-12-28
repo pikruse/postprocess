@@ -684,7 +684,9 @@ def _accounts():
     """What the page shows, asked every second, so this only looks at which files are there."""
     def state(what, ready, signed_in):
         now = "waiting" if what in _signing_in else "in" if os.path.exists(app.AUTH / signed_in) else "out"
-        return {"state": now if ready else "setup", "problem": _sign_in_problem.get(what, "") if now == "out" else ""}
+        going = _signing_in.get(what) or {}
+        return {"state": now if ready else "setup", "problem": _sign_in_problem.get(what, "") if now == "out" else "",
+                "todo": going.get("todo", "")}
     trouble = _sign_in_problem.get("buffer") or ""          # Buffer has a key instead of a sign-in
     return {"youtube": state("youtube", os.path.exists(app.AUTH / "client_secret.json"), "token.json"),
             "beatstars": state("beatstars", True, "beatstars-cookies.json"),
@@ -719,7 +721,7 @@ def _sign_in(what):
     with _lock:
         going = _signing_in.get(what)
         if not going:
-            going = _signing_in[what] = {"stop": threading.Event(), "url": None}
+            going = _signing_in[what] = {"stop": threading.Event(), "url": None, "todo": ""}
             _sign_in_problem.pop(what, None)
             going["thread"] = threading.Thread(target=_signing, args=(what, going), daemon=True)
             going["thread"].start()
@@ -733,7 +735,7 @@ def _signing(what, going):
     try:
         if what == "youtube":
             from youtube_uploader import sign_in
-            sign_in(log=_log, should_stop=going["stop"].is_set, opened=lambda url: going.update(url=url))
+            sign_in(log=_log, should_stop=going["stop"].is_set, opened=lambda url, todo: going.update(url=url, todo=todo))
         else:
             from beatstars_uploader import login
             login(log=_log, should_stop=going["stop"].is_set)
@@ -828,11 +830,14 @@ def _save_page(body, old):
 def _save_youtube_client(body):
     """The OAuth client file from Google Cloud. A different one needs a new sign-in."""
     try:
-        ok = {"client_id", "client_secret"} <= set(json.loads(body)["installed"])
-    except (ValueError, KeyError, TypeError):
-        ok = False
+        client = json.loads(body)
+        ok = {"client_id", "client_secret"} <= set(client.get("installed") or ())
+    except (ValueError, AttributeError, TypeError):
+        client, ok = None, False
     if not ok:
-        _bad("that isn't a Google client file for a desktop app")
+        _bad("That client is for a website. Make another one in Google Cloud, with Desktop app as the application type"
+             if isinstance(client, dict) and "web" in client else
+             "That isn't a Google client file. It's a .json that starts with client_secret, from the Download JSON button")
     _stop_signing_in("youtube")
     app.write_private(app.AUTH / "client_secret.json", body.decode())
     _remove_quietly(app.AUTH / "token.json")

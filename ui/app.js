@@ -59,6 +59,7 @@ window.addEventListener('error', e => say('Page error: ' + e.message, true));
 // state: setup (YouTube has no client file yet) · out · waiting (you're at it, in the browser) · in
 // They're in three places: a button each at the top of the window, next to what needs them, and in Settings
 let accounts = { youtube: { state: 'setup' }, beatstars: { state: 'out' }, buffer: {} };
+const link = (textContent, page) => h('a', { href: 'https://github.com/pikruse/postprocess/blob/main/docs/' + page, target: '_blank', rel: 'noopener', textContent });
 const ACCOUNTS = {
   youtube: { name: 'YouTube', connect: 'Sign in to YouTube', on: 'Signed in', leave: 'Sign out', waiting: 'Waiting for you in the browser', again: 'Open the page again' },
   beatstars: { name: 'BeatStars', connect: 'Connect BeatStars', on: 'Connected', leave: 'Disconnect', waiting: 'Waiting for you in the Chrome window. It closes by itself' },
@@ -80,13 +81,14 @@ function setAccounts(now) {
     if (mode === 'reels') loadChannels(false);
   }
   document.querySelectorAll('.account').forEach(box => {
-    const what = box.dataset.account, words = ACCOUNTS[what], { state, problem } = accounts[what];
+    const what = box.dataset.account, words = ACCOUNTS[what], { state, problem, todo } = accounts[what];
     const button = (textContent, run, className = '') => { const b = h('button', { type: 'button', textContent, className }); b.onclick = run; return b; };
     const ask = path => () => account(path, what);
     box.replaceChildren(...{
       setup: [],
       out: [problem ? h('p', { className: 'bad', textContent: problem }) : null, h('div', { className: 'acts' }, button(words.connect, what === 'buffer' ? () => openSettings(what) : ask('sign_in')))],
-      waiting: [h('p', { textContent: words.waiting }), h('div', { className: 'acts' }, words.again ? button(words.again, ask('sign_in')) : '', button('Cancel', ask('sign_in/cancel')))],
+      waiting: [h('p', { textContent: todo || words.waiting }), what === 'youtube' && !todo ? h('p', { className: 'hint' }, h('span', {}, 'Google says "Access blocked"? ', link('Here\'s the fix', 'help.md#access-blocked'))) : null,
+        h('div', { className: 'acts' }, words.again ? button(words.again, ask('sign_in')) : '', button('Cancel', ask('sign_in/cancel')))],
       in: [h('p', { className: 'on' }, words.on, button(words.leave, ask('sign_out'), 'text'))],
     }[state].filter(Boolean));
   });
@@ -1219,8 +1221,9 @@ const form = $('settingsForm');
 function showSettings(s) {
   me = s;
   document.body.classList.toggle('noYouTube', !me.youtube);
-  $('ytState').textContent = me.youtube ? 'Choose another file to use a different Google project.' : 'Uploads need a client file from your own Google Cloud project, set up once.';
-  if (!me.youtube) $('ytState').append(' ', h('a', { href: 'https://github.com/pikruse/postprocess/blob/main/docs/accounts.md#youtube', target: '_blank', rel: 'noopener', textContent: 'How to get one' }));
+  $('ytState').textContent = me.youtube ? 'Choose another file to use a different Google project.' : 'YouTube only takes uploads through a Google project of your own. You set it up once, in about 5 minutes. ';
+  if (!me.youtube) $('ytState').append(link('Steps with more help', 'accounts.md#youtube'));
+  $('ytSteps').hidden = me.youtube;
   $('ytPick').textContent = me.youtube ? 'Choose another file' : 'Choose client file';
   form.elements.buffer_key.placeholder = me.buffer ? 'Saved. Paste a new one to replace it' : '';
   syncBeats();
