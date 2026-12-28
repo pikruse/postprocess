@@ -183,6 +183,7 @@ def find_sets(folder):
 
 def is_fl(source):
     """Is this an FL Studio project rather than a Live one?"""
+    source = Path(source)
     if source.is_dir():
         names = [p.name for p in source.rglob("*")]
     elif source.suffix.lower() == ".zip":

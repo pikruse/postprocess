@@ -173,7 +173,7 @@ def main():
 
         save_to = Path(a.save_to) if a.save_to else tmp / "out é"
         app.post("/api/project/file", {"batch": "0" * 16, "path": "Tiny é.zip"}, fl_project("Tiny é"))
-        j, _ = app.finish(app.post("/api/submit_project", {"batch": "0" * 16, "filename": "Tiny é.zip", "title": "Tiny é", "save_to": save_to})["id"])
+        j, _ = app.finish(app.post("/api/submit_project", {"batch": "0" * 16, "filename": "Tiny é.zip", "title": "Tiny é", "save_to": save_to, "zip": "fl"})["id"])
         r = j["result"]
         assert r["to"] == "live" and not r["missing"] and r["plugins"] == 1 and r["clips"] == 3, r
         als = Path(r["open"])
@@ -193,6 +193,15 @@ def main():
         samples = [v.decode("utf-16-le").rstrip("\0") for i, v in flp.events(Path(r["open"]).read_bytes()) if i == 196]
         assert len(samples) == 2 and all(Path(p).is_file() for p in samples), samples
         print(f"Ableton to FL: {r['open']}")
+
+        for p in als.parent.rglob("*"):                 # what the page asks for: a zip for FL, a folder for Live (above)
+            if p.suffix in (".als", ".wav"):
+                app.post("/api/project/file", {"batch": "2" * 16, "path": p.relative_to(als.parent).as_posix()}, p.read_bytes())
+        j, _ = app.finish(app.post("/api/submit_project", {"batch": "2" * 16, "filename": "Zip", "title": "Zipped é", "save_to": save_to, "zip": "fl"})["id"])
+        with zipfile.ZipFile(j["result"]["output"]) as z:
+            inside = z.namelist()
+        assert "Zipped é.flp" in inside and sum(n.endswith(".wav") for n in inside) == 2, inside
+        print(f"Ableton to an FL zip: {j['result']['output']}")
 
         app.post("/api/project/learn", {"folder": save_to})
         while (state := json.loads(app.get("/api/project/info"))["learning"]).startswith("reading"):

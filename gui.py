@@ -604,10 +604,10 @@ def _project_worker():
             continue
         _set_status(job_id, "converting")
         try:
-            from src.daw.convert import convert    # heavy import, deferred
+            from src.daw.convert import convert, is_fl    # heavy import, deferred
             result = convert(
                 job["source"], job["save_to"], title=job["title"], pick=job["pick"],
-                extra=job["samples"], as_zip=job["as_zip"], log=_log,
+                extra=job["samples"], as_zip=("live" if is_fl(job["source"]) else "fl") in job["as_zip"], log=_log,
                 progress=lambda f: _set_status(job_id, f"converting {int(f * 100)}%"),
                 should_stop=_stopper(job_id))
             _let_go(job_id, "done", url=result["output"], result=result)
@@ -1234,7 +1234,7 @@ class Handler(BaseHTTPRequestHandler):
             "title": title,
             "pick": q.get("pick", "").strip() or None,
             "save_to": save_to,
-            "as_zip": q.get("zip") == "1",
+            "as_zip": q.get("zip", "").split(","),        # the directions that end in a zip: fl, live
             "samples": _folders(q.get("samples", "")),
             "status": "queued",
             "url": None,
