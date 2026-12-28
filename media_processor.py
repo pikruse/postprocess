@@ -13,7 +13,7 @@ import click
 @click.option('--producer', default='', help='Producer name')
 @click.option('--bpm', default=None, help='BPM override (auto-detected from audio if omitted)')
 @click.option('--key', default=None, help='Key override, e.g. "Cm" (auto-detected if omitted)')
-@click.option('--output', default=None, help='Output file path (default: your Movies/Videos folder, under Runout)')
+@click.option('--output', default=None, help='Output file path (default: your Movies/Videos folder, under Postprocess)')
 @click.option('--scheme', default=None,
               help='Color scheme (fire/cyber/violet/ember/arctic/lime). Random if omitted.')
 @click.option('--duration', default=None, type=float, help='Limit duration in seconds')

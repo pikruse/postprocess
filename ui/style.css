@@ -239,7 +239,7 @@ dialog a { color: inherit; }
   body { padding: 0 16px 16px; }
   #frame.tall { height: 62vw; min-height: 320px; }
 }
-@media (max-width: 1000px) {                                    /* the accounts get a line of their own */
+@media (max-width: 1060px) {                                    /* the accounts get a line of their own */
   .top { flex-wrap: wrap; height: auto; padding: 14px 0; gap: 10px 32px; }
   #accounts { order: 1; width: 100%; }
 }

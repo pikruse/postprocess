@@ -201,7 +201,7 @@ def _connect():
             raise Problem("ShaperBox's library is damaged, so nothing was changed")
         for table, columns in COLUMNS.items():
             if [r[1] for r in con.execute(f"PRAGMA table_info({table})")] != columns:
-                raise Problem("This version of ShaperBox keeps its library in a way Runout doesn't know, so nothing was changed. "
+                raise Problem("This version of ShaperBox keeps its library in a way Postprocess doesn't know, so nothing was changed. "
                               "Save the presets as .fxp instead")
     except BaseException:
         con.close()
@@ -332,7 +332,7 @@ def undo():
 
 def run(source, title, kind=None, save_to=None, log=print, progress=lambda f: None, should_stop=lambda: False):
     """Presets from a folder or zip into ShaperBox's library, or as files of a kind ("fxp", "vstpreset") into save_to."""
-    with tempfile.TemporaryDirectory(prefix="runout-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="postprocess-") as tmp:
         folder = Path(source)
         if folder.is_file():
             unpack(folder, tmp, KINDS)

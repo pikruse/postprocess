@@ -49,7 +49,7 @@ class SignInNeeded(Exception):
 
 # ── Signing in ───────────────────────────────────────────────
 
-_DONE_PAGE = """<!doctype html><meta charset="utf-8"><title>Runout</title><meta name="color-scheme" content="light dark">
+_DONE_PAGE = """<!doctype html><meta charset="utf-8"><title>Postprocess</title><meta name="color-scheme" content="light dark">
 <body style="display:grid;place-content:center;min-height:90vh;text-align:center;font:18px system-ui"><h1>%s</h1><p>%s</p>"""
 
 
@@ -63,8 +63,8 @@ def _wait_for_google(state):
         def do_GET(self):
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             ours = q.get("state") == state and ("code" in q or "error" in q)
-            text = _DONE_PAGE % (("You're signed in", "Go back to Runout. You can close this tab.") if "code" in q
-                                 else ("You're not signed in", "Go back to Runout to try again. You can close this tab."))
+            text = _DONE_PAGE % (("You're signed in", "Go back to Postprocess. You can close this tab.") if "code" in q
+                                 else ("You're not signed in", "Go back to Postprocess to try again. You can close this tab."))
             self.send_response(200 if ours else 404)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()

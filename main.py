@@ -20,7 +20,7 @@ import click
 @click.option("--duration", default=None, type=float, help="Limit audio duration (seconds)")
 @click.option("--prompts/--no-prompts", default=True,
               help="Short on-screen calls to action (link, comment, subscribe)")
-@click.option("--output", default=None, help="Video output path (default: <title>.mp4 in your Movies/Videos folder, under Runout)")
+@click.option("--output", default=None, help="Video output path (default: <title>.mp4 in your Movies/Videos folder, under Postprocess)")
 @click.option("--workers", default=None, type=int, help="Parallel render workers (default: CPU count - 1)")
 # ── YouTube ──
 @click.option("--privacy", default="public",

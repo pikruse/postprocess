@@ -1,8 +1,8 @@
 # packaging/smoke.py
-"""Use a running Runout the way a person would, and check what it makes.
+"""Use a running Postprocess the way a person would, and check what it makes.
 
-    python packaging/smoke.py --start dist/runout/runout       # start this build, test it, quit it
-    python packaging/smoke.py --app "/Applications/Runout.app/Contents/MacOS/runout"      # test the installed app, already open
+    python packaging/smoke.py --start dist/postprocess/postprocess       # start this build, test it, quit it
+    python packaging/smoke.py --app "/Applications/Postprocess.app/Contents/MacOS/postprocess"      # test the installed app, already open
 
 Renders two beats (mp3 and m4a), converts a small FL project to Ableton and back, saves settings,
 and quits. It changes the settings of whoever runs it, so it's meant for the build machines.
@@ -138,7 +138,7 @@ def main():
         assert e.code == 403
 
     page = app.get("/")
-    assert "<title>Runout</title>" in page and "__HERE__" not in page and "ember" in page
+    assert "<title>Postprocess</title>" in page and "__HERE__" not in page and "ember" in page
     assert "showSettings" in app.get("/ui/app.js")
 
     # Only Buffer can say that a key is wrong, so this also shows that the app reaches it and trusts its certificate
@@ -214,7 +214,7 @@ def main():
         else:
             sys.exit("it didn't quit")
         for _ in range(30):
-            if sys.platform != "win32" or "runout.exe" not in subprocess.run(["tasklist"], capture_output=True, text=True).stdout:
+            if sys.platform != "win32" or "postprocess.exe" not in subprocess.run(["tasklist"], capture_output=True, text=True).stdout:
                 break
             time.sleep(1)
         else:

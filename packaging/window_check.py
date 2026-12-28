@@ -1,5 +1,5 @@
 # packaging/window_check.py
-"""Open Runout's window from the code and use its page: add a beat, cancel it halfway and retry, try to close
+"""Open the app's window from the code and use its page: add a beat, cancel it halfway and retry, try to close
 the window, then quit. It changes the settings of whoever runs it, so it's meant for the build machines."""
 import sys
 import threading

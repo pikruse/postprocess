@@ -1,6 +1,6 @@
-# packaging/runout.spec
-# Everything Runout needs, Python included:  pyinstaller packaging/runout.spec
-# → dist/runout, and on a Mac also dist/Runout.app
+# packaging/postprocess.spec
+# Everything Postprocess needs, Python included:  pyinstaller packaging/postprocess.spec
+# → dist/postprocess, and on a Mac also dist/Postprocess.app
 import os
 import sys
 
@@ -21,12 +21,12 @@ hidden += collect_submodules("src")
 
 a = Analysis([f"{root}/packaging/run.py"], pathex=[root], datas=datas, binaries=binaries, hiddenimports=hidden,
              excludes=["tkinter", "matplotlib", "IPython", "pytest", "PyQt6", "qtpy", "gi"])
-exe = EXE(PYZ(a.pure), a.scripts, [("X utf8_mode=1", None, "OPTION")], exclude_binaries=True, name="runout",
+exe = EXE(PYZ(a.pure), a.scripts, [("X utf8_mode=1", None, "OPTION")], exclude_binaries=True, name="postprocess",
           console=not (mac or windows), icon=f"{root}/packaging/icon.{'icns' if mac else 'ico'}")
-folder = COLLECT(exe, a.binaries, a.datas, name="runout")
+folder = COLLECT(exe, a.binaries, a.datas, name="postprocess")
 if mac:
-    why = "Runout reads and saves beats and projects here."
-    BUNDLE(folder, name="Runout.app", icon=f"{root}/packaging/icon.icns", bundle_identifier="io.github.pikruse.runout",
+    why = "Postprocess reads and saves beats and projects here."
+    BUNDLE(folder, name="Postprocess.app", icon=f"{root}/packaging/icon.icns", bundle_identifier="io.github.pikruse.postprocess",
            version=VERSION.split("-")[0],          # macOS only takes numbers here
            info_plist={
                "CFBundleDisplayName": NAME,

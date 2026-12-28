@@ -27,5 +27,5 @@ This changes nothing in ShaperBox, and works while your music program is open.
 ## Good to know
 
 You need your own copy of ShaperBox 3, opened at least once. Cableguys doesn't document how the library works, so an update could change
-it. Runout checks for that, and then stops without changing anything. Adding presets has been tried with ShaperBox on Windows, not yet
+it. Postprocess checks for that, and then stops without changing anything. Adding presets has been tried with ShaperBox on Windows, not yet
 on a Mac.

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from src import system
 
-NAME, VERSION = "Runout", "1.1.0-beta.2"        # with a "-beta.1" it's a pre-release, see docs/developers.md
+NAME, VERSION = "Postprocess", "1.1.0-beta.2"        # with a "-beta.1" it's a pre-release, see docs/developers.md
 ROOT = Path(__file__).resolve().parent.parent       # the code, with ui/ and fonts/
 
 DATA = system.APP_DATA / NAME
@@ -67,29 +67,38 @@ def write_private(path, text):
     os.replace(tmp, path)
 
 
-# ── Moving in from Beat Uploader, this app's old name ────────
-# It kept logins and .env next to its code, and the rest in its own Application Support folder.
+# ── Moving in from Runout and Beat Uploader, this app's old names ────────
+# Runout kept everything where this version does, under its own name. Beat Uploader, the first one, kept logins
+# and .env next to its code, and the rest in its own Application Support folder.
 
-OLD_DATA = system.APP_DATA / "Beat Uploader"
+OLD_DATA = [system.APP_DATA / name for name in ("Runout", "Beat Uploader")]       # the newest first
 OLD_ENV = {"CONTACT_EMAIL": "email", "INSTAGRAM": "instagram", "TIKTOK": "tiktok",
            "BUFFER_API_KEY": "buffer_key", "BUFFER_ORG_ID": "buffer_org"}
 OLD_BUILT_IN = {"producer": "pk", "hashtags": DEFAULTS["hashtags"].replace("#freebeat", "#freebeat #prod_pk #pk #glo")}
 
 
 def _old_folder(search):
-    """The folder the old version ran from, or None."""
+    """The folder Beat Uploader ran from, or None."""
     spots = [ROOT]
     if search and system.MAC:                       # the installed app is somewhere else, so ask Spotlight
-        for name in ("Beat Uploader.command", "Runout.command"):
+        for name in ("Beat Uploader.command", "Runout.command", "Postprocess.command"):
             out = subprocess.run(["mdfind", f'kMDItemFSName == "{name}"'], capture_output=True, text=True).stdout
             spots += [Path(line).parent for line in out.splitlines()]
     return next((s for s in spots if (s / "auth").is_dir() or (s / ".env").is_file()), None)
 
 
 def _move_data(first, log):
-    if first and OLD_DATA.is_dir():
-        OLD_DATA.rename(DATA)                       # moved, not copied, so waiting reels can't post twice
-        log(f"Moved {OLD_DATA} to {DATA}")
+    old = next((d for d in OLD_DATA if d.is_dir()), None)
+    if first and old:
+        DATA.mkdir(parents=True, exist_ok=True)
+        for item in [i for i in old.iterdir() if i.suffix != ".log"]:
+            try:
+                item.rename(DATA / item.name)       # moved, not copied, so waiting reels can't post twice
+            except OSError as e:                    # one locked file shouldn't leave the others behind
+                log(f"Couldn't move {item}: {e}")
+        if not any(old.iterdir()):
+            old.rmdir()
+        log(f"Moved {old} to {DATA}")
 
 
 def _copy_logins(first, log):
@@ -107,11 +116,11 @@ def _copy_logins(first, log):
 
 def move_in(log=print):
     """Bring over what the old version saved. Does nothing once that's done, or if there's nothing."""
-    first = not DATA.exists()
+    first = not DATA.exists() or all(p == LOG for p in DATA.iterdir())       # on Windows the log is there already
     for step in (_move_data, _copy_logins):
         try:
             step(first, log)
         except OSError as e:                        # e.g. macOS was told not to allow the old folder
-            log(f"Couldn't bring everything over from Beat Uploader: {e}")
+            log(f"Couldn't bring everything over from the old version: {e}")
     DATA.mkdir(parents=True, exist_ok=True)
     DATA.chmod(0o700)                               # logins are in here
