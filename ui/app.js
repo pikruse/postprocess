@@ -1189,6 +1189,7 @@ const presetFromServer = (jid, j) => ({ isPreset: true, file: null, name: j.file
 const LOOK = {
   ShaperBox: "They're under MY PRESETS",
   Serum: "Not there yet? Choose Rescan Folders on Disk in Serum's menu",
+  'Serum 2': "Not there yet? Choose Rescan Folders on Disk in Serum's menu",
   Spire: "Not there yet? Rescan the workspace in Spire's preset browser",
   Looperator: 'Click the name of the preset at the top to see them',
   'Effectrix 2': 'Click the name of the preset at the top to see them',

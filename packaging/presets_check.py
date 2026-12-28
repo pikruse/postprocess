@@ -156,7 +156,7 @@ def through_the_app(kits, serum2):
         assert "no folder" in ask("/api/preset/scan?folder=/not/here")["error"] and "type the folder" in ask("/api/preset/scan?pick=1")["error"]
         assert "scan the folder again" in ask("/api/preset/add?scan=99", "[1]")["error"]
         scan, found = look()
-        mine = [p for p in found["presets"] if found["places"][p[2]]["title"] == "Serum" and found["places"][p[2]]["own"] and found["packs"][p[3]] == "Kit A"]
+        mine = [p for p in found["presets"] if found["places"][p[2]]["title"] == "Serum 2" and found["places"][p[2]]["own"] and found["packs"][p[3]] == "Kit A"]
         assert len(mine) == 4 and found["had"] == 0 and found["other"] == {"Omnisphere": 1} and "no presets" in ask(f"/api/preset/add?scan={scan}", "[]")["error"]
         assert "isn't a list" in ask(f"/api/preset/add?scan={scan}", "{'a'")["error"]
         job = add(scan, [p[0] for p in mine[:2]] + [mine[0][0], 9999, -1])
@@ -221,7 +221,14 @@ def main():
         # With no plugin and no FL Studio there's nowhere to go
         assert "nowhere to put these" in refused(presets.run, kits / "Kit A/Serum", "Kit", **quiet)
 
-        for name in ("Serum 2", "Spire", "Looperator", "Effectrix 2", "ZENOLOGY", "autochroma"):
+        # With both, Serum's presets go to Serum 2, and it says so
+        for name in ("Serum", "Serum 2"):
+            (libraries / name).mkdir(parents=True)
+            place = presets.Places().library("Serum")
+            assert (place.title, place.folder, place.alone) == (name, libraries / name, "User")
+        (libraries / "Serum").rmdir()
+
+        for name in ("Spire", "Looperator", "Effectrix 2", "ZENOLOGY", "autochroma"):
             (libraries / name).mkdir(parents=True)
         fl.mkdir(parents=True)
         shaperbox_check.library()
@@ -281,7 +288,7 @@ def main():
         (one / "Renamed").mkdir(parents=True)
         (one / "Renamed/Another name.fst").write_bytes((kits / "Kit A/Serum/One.fst").read_bytes())
         r = presets.run(one, "One", **quiet)
-        assert (r["added"], r["had"], r["places"][0]["title"], r["output"]) == (0, 1, "Serum", None) and presets.last_added()["title"] == "Kits", r
+        assert (r["added"], r["had"], r["places"][0]["title"], r["output"]) == (0, 1, "Serum 2", None) and presets.last_added()["title"] == "Kits", r
 
         # Undo takes out what it put in, unless it has changed since
         assert presets.last_added()["count"] == 30
