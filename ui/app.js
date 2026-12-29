@@ -1060,7 +1060,7 @@ $('rstart').onclick = async () => {
         if (over.length && $('rwhenFull').value === 'stop') {
           toSend = order.slice(0, fits);
           over.forEach(it => { it.status = 'ready — Buffer full'; });
-          note = `Buffer is full after ${plural(fits, 'reel')}. The other ${over.length} stay in the list, so schedule them again once earlier posts have gone out`;
+          note = `Buffer is full${fits ? ` after ${plural(fits, 'reel')}. The other ${over.length} stay` : ', so nothing was sent. The reels stay'} in the list, so schedule them again once earlier posts have gone out`;
         } else if (over.length)
           note = `${plural(fits, 'reel')} fit right now. The other ${over.length} go to Buffer as slots free up, so keep the app open`;
       }

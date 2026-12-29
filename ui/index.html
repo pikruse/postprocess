@@ -109,6 +109,20 @@
 <!-- ───────────── Reels settings ───────────── -->
 <aside id="reelsMode" hidden>
   <section>
+    <h3>Schedule</h3>
+    <fieldset><legend>First reel</legend>
+      <div class="pick">
+        <label><input type="radio" name="rfirst" id="rfirstTime" checked><span>Set a time</span></label>
+        <label><input type="radio" name="rfirst" id="rfirstNow"><span>Post now</span></label>
+      </div></fieldset>
+    <label class="f" id="rstartField" data-empty="Not set"><span id="rstartLabel"></span><input type="datetime-local" id="rschedStart"></label>
+    <div class="pair">
+      <label class="f">Gap between reels<input type="number" id="rschedEvery" min="0" step="1" value="1"></label>
+      <label class="f">Unit<select id="rschedUnit"><option value="days">days</option><option value="hours">hours</option></select></label>
+    </div>
+  </section>
+
+  <section>
     <h3>Buffer</h3>
     <div class="account" data-account="buffer"></div>
   </section>
@@ -122,20 +136,6 @@
       <option value="wait">Hold the rest until slots free up</option>
       <option value="stop">Send only the reels that fit</option></select></label>
     <div class="acts"><button id="rreload">Refresh from Buffer</button></div>
-  </section>
-
-  <section>
-    <h3>Schedule</h3>
-    <fieldset><legend>First reel</legend>
-      <div class="pick">
-        <label><input type="radio" name="rfirst" id="rfirstTime" checked><span>Set a time</span></label>
-        <label><input type="radio" name="rfirst" id="rfirstNow"><span>Post now</span></label>
-      </div></fieldset>
-    <label class="f" id="rstartField" data-empty="Not set"><span id="rstartLabel"></span><input type="datetime-local" id="rschedStart"></label>
-    <div class="pair">
-      <label class="f">Gap between reels<input type="number" id="rschedEvery" min="0" step="1" value="1"></label>
-      <label class="f">Unit<select id="rschedUnit"><option value="days">days</option><option value="hours">hours</option></select></label>
-    </div>
   </section>
 
   <section>
