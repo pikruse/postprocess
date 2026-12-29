@@ -799,7 +799,7 @@ function showCapacity() {
 }
 
 // Per-reel values follow the shared defaults until edited (null = follow)
-const effCaption = it => it.caption !== null ? it.caption : $('rcaption').value.split('{name}').join(it.title);
+const effCaption = it => it.caption !== null ? it.caption : ($('rcaption').value.trim() ? $('rcaption').value : '{name}').split('{name}').join(it.title);
 const effIg = it => it.igMode !== null ? it.igMode : $('rigMode').value;
 const effYt = it => it.ytTitle !== null ? it.ytTitle : it.title;
 const ctaFor = it => it.keyword.trim() ? $('rcta').value.split('{keyword}').join(it.keyword.trim()) : '';
@@ -843,12 +843,17 @@ function readPoster(it) {                              // a still from the video
   };
   v.onerror = done;
 }
+// The name is also the caption, so one with spaces stays as it is: "artist - song @some_one". "my_new-reel" becomes "my new reel"
+function reelName(filename) {
+  const name = stem(filename).trim();
+  return /\s/.test(name) ? name : name.replace(/[_-]+/g, ' ').trim();
+}
 function addReels(files) {
   for (const f of files) {
     if (reels.some(it => it.name === f.name && !it.jobId)) continue;
     const it = {
       file: f, name: f.name,
-      title: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim(),
+      title: reelName(f.name),
       caption: null, igMode: null, ytTitle: null,
       keyword: '', collabs: '', publishAt: '', trialDelay: 0,
       jobId: null, status: 'ready', url: null,
@@ -1483,7 +1488,7 @@ const GUIDE = {
             'Click the big button at the bottom right. You can minimize the window: a notification tells you when each beat is done'],
     note: `Try it without any account first: the videos are saved in ${HERE.renders}. To upload them too, connect these once:` },
   reels: { what: 'Schedule vertical videos to Instagram, TikTok and YouTube Shorts', page: 'reels.md', needs: ['buffer'],
-    steps: ['Drop finished vertical videos in the window', 'Write one caption for all of them, and set when the first one goes out',
+    steps: ['Drop finished vertical videos in the window', 'Each one\'s name is its caption, unless you write another. Set when the first one goes out',
             'Click Schedule. Once they\'re sent, your computer can be off'],
     note: 'Reels go out through Buffer, so you need an account there, with your channels connected to it:' },
   projects: { what: 'Turn an Ableton Live project into an FL Studio one, or the other way around', page: 'projects.md', needs: [],
