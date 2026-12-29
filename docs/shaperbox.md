@@ -5,7 +5,7 @@ Puts ShaperBox presets into ShaperBox itself, so you can use them in Ableton or 
 
 1. Open the **Presets** tab and drop a folder, a zip or single files.
 2. Close Ableton, FL Studio and other music programs. ShaperBox's library can't be changed while it may be open.
-3. Click **Add to ShaperBox**.
+3. Click **Add presets**. [Gross Beat presets](grossbeat.md) in the same folder go into FL Studio.
 4. Open ShaperBox and look under **MY PRESETS**.
 
 Try a small pack first and listen to a few presets before you add hundreds.

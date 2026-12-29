@@ -5,7 +5,7 @@ PostProcess does what comes after the beat is made. It's a free desktop app for 
 - **Beats:** makes a video that moves with your beat, and uploads or schedules it to YouTube and BeatStars.
 - **Reels:** schedules vertical videos to Instagram, TikTok and YouTube Shorts.
 - **Ableton ↔ FL:** turns an Ableton Live project into an FL Studio one, or the other way around.
-- **Presets:** puts ShaperBox presets (`.fst`, `.fxp`, `.vstpreset`) into ShaperBox, and turns Gross Beat's `.fst` into banks, for any DAW.
+- **Presets:** puts ShaperBox presets (`.fst`, `.fxp`, `.vstpreset`) into ShaperBox, and Gross Beat's `.fst` into its list in FL Studio.
 
 ![PostProcess rendering a beat, with two more ready to upload](docs/beats.jpg)
 
@@ -49,7 +49,7 @@ To upload as well, [connect YouTube, BeatStars or Buffer](docs/accounts.md). You
 - [Reels](docs/reels.md): captions, trial reels, ManyChat and Buffer's limits
 - [Ableton ↔ FL](docs/projects.md): what carries over and what doesn't
 - [ShaperBox presets](docs/shaperbox.md): add them to ShaperBox, or save them as .fxp or .vstpreset
-- [Gross Beat presets](docs/grossbeat.md): from FL Studio's .fst to a bank for the plugin
+- [Gross Beat presets](docs/grossbeat.md): add them to Gross Beat in FL Studio, or save them as banks for the separate plugin
 - [Help](docs/help.md): when something goes wrong, and where your files and logins are
 - [For developers](docs/developers.md): run it from the code, use the command line, make a release
 
