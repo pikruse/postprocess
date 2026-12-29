@@ -324,7 +324,7 @@ def _read_vst2(kind, blob, places):
         options.append(Option(places.library("ShaperBox"), ".fst", shaperbox.read(blob)["chunk"]))
     elif vst2 in ("XfsX", "NEXU") and one:
         options.append(Option(places.library(name), ".fxp", blob))
-    options.append(Option(places.fl_list(name, "Plugin presets", "VST", _safe(name)), kind, blob))
+    options.append(Option(places.fl_list(name, "Plugin presets", "VST", _safe(name), here=places.plugins.has(name)), kind, blob))
     return name, options
 
 
@@ -450,6 +450,15 @@ class Found:
         self.places, self.presets, self.repeats, self.other, self.bad = places, [], 0, Counter(), []
         self.silent = 0                     # Nexus presets that are known to make no sound on this computer
 
+    def listing(self):
+        """For the page: the presets this computer doesn't have yet. Each is [its number, name, place, pack, file]."""
+        new = [(n, p) for n, p in enumerate(self.presets) if not p.had]
+        places, packs = list(dict.fromkeys(p.place for _, p in new)), sorted({p.pack for _, p in new}, key=str.lower)
+        where, which = {p: n for n, p in enumerate(places)}, {p: n for n, p in enumerate(packs)}
+        return {"presets": [[n, p.name, where[p.place], which[p.pack], str(p.file.path)] for n, p in new], "places": [_about(p) for p in places], "packs": packs,
+                "had": len(self.presets) - len(new), "repeats": self.repeats, "silent": self.silent, "other": dict(self.other), "bad": [name for name, _ in self.bad],
+                "closed": sorted(self.places.closed)}
+
 
 def scan(source, title, packs=False, progress=lambda f: None, should_stop=lambda: False):
     """Every preset in a folder or zip, and whether this computer has it already. packs: the folders in it are packs of their own."""
@@ -480,14 +489,14 @@ def scan(source, title, packs=False, progress=lambda f: None, should_stop=lambda
                 seen.add((option.place.id, option.key))
                 found.presets.append(Preset(f, plugin, option, _pack(f.path, title) if packs else clean(title), twice))
         progress(0.9 * (n + 1) / len(all_files))
-    mark(found)
+    mark(found, found.presets)
     return found
 
 
-def mark(found):
-    """Look up which presets are there already."""
+def mark(found, some):
+    """Look up which of these presets are there already."""
     by_place = {}
-    for p in found.presets:
+    for p in some:
         by_place.setdefault(p.place, []).append(p)
     for place, presets in by_place.items():
         if place.title == "ShaperBox" and place.own:
@@ -571,6 +580,14 @@ def add(found, chosen, title, log=print, progress=lambda f: None, should_stop=la
     log(f"  {title}: " + (", ".join(f"{n} to {p.title}{'' if p.own else ' in FL Studio'}" for p, n in counts.items()) or "nothing to add"))
     return {"to": "library", "added": sum(counts.values()), "places": [_about(p, added=n) for p, n in counts.items()], "bad": [name for name, _ in bad],
             "silent": len(silent), "refused": refused, "output": str(written[0].parent) if written else None}
+
+
+def add_chosen(found, numbers, title, log=print, progress=lambda f: None, should_stop=lambda: False):
+    """Add these presets of a scan, by their numbers in it. The scan may be a while ago, so it looks again whether they're there."""
+    chosen = [found.presets[n] for n in sorted(set(numbers)) if 0 <= n < len(found.presets)]
+    mark(found, chosen)
+    new, packs = [p for p in chosen if not p.had], {p.pack for p in chosen}
+    return {**add(found, new, packs.pop() if len(packs) == 1 else title, log, progress, should_stop), "had": len(chosen) - len(new)}
 
 
 def _about(place, **more):

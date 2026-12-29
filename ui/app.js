@@ -1166,7 +1166,7 @@ $('plearn').onclick = async () => {
 };
 
 // ═══════════════ Presets (into the plugins they're for) ═══════════════
-const S_OPT_IDS = ['sto', 'ssaveTo'];
+const S_OPT_IDS = ['sto', 'ssaveTo', 'sfrom'];
 const PRESET_RE = /\.(fst|fxp|fxb|vstpreset|serumpreset|h2p|spf2|sbl|sbe2|impreset|bin)$/i;
 let presetInfo = { fl: true, shaperbox: true };            // what's on this computer
 
@@ -1267,7 +1267,136 @@ $('sstart').onclick = async () => {
   } finally { sending = false; renderPresets(); }
 };
 
-// ── ShaperBox's library, and the last batch that went in ──
+// ── Presets in a folder: look, pick, add. The files stay on disk, only the server reads them ──
+let scan = null;                                           // what's shown: { id, folder, presets, places, packs, chosen (numbers) }
+const scanBusy = on => { for (const id of ['spick', 'sscan']) $(id).disabled = on; };
+const placeHint = p => !p.here ? "FL Studio hasn't found it on this computer" : p.own ? 'for every program'
+  : /^(Mixer|Channel) presets$/.test(p.title) ? 'whole tracks, in FL Studio' : 'in FL Studio';
+async function lookThrough(pick) {
+  say(''); scanBusy(true);
+  try {
+    const { id, folder } = await post('/api/preset/scan', { folder: $('sfrom').value.trim(), ...pick && { pick: 1 } });
+    if (!id) return;                                       // no folder picked
+    $('sfrom').value = folder; $('sfrom').dispatchEvent(new Event('change'));
+    scan = { id, folder }; showScan('looking 0%');
+    for (;;) {
+      await new Promise(done => setTimeout(done, 300));
+      const r = await (await fetch('/api/preset/scan')).json();
+      if (!scan || scan.id !== id || r.id !== id || r.status === 'cancelled') return;
+      if (r.status === 'done') Object.assign(scan, r.found, { chosen: new Set() });
+      showScan(r.status);
+      if (!r.status.startsWith('looking')) return;
+    }
+  } catch (e) { if (scan) { scan = null; $('scan').close(); } say(e.message, true); }
+  finally { scanBusy(false); }
+}
+$('spick').hidden = !HERE.window;                          // a browser can't tell where a folder is, only the app can
+$('spick').onclick = () => lookThrough(true);
+$('sscan').onclick = () => lookThrough(false);
+$('sfrom').onkeydown = e => { if (e.key === 'Enter') lookThrough(false); };
+
+function showScan(status) {
+  const found = status === 'done', n = found && scan.presets.length, away = found && scan.presets.filter(p => !scan.places[p[2]].here).length, name = scan.folder.split(/[\\/]/).filter(Boolean).pop() || scan.folder;
+  $('scan').classList.toggle('found', !!n);
+  $('scanTitle').textContent = !found ? `Looking through ${name}` : n ? `${plural(n - away || n, 'new preset')} in ${name}` : `Nothing new in ${name}`;
+  $('scanBar').hidden = !status.startsWith('looking'); $('scanBar').style.setProperty('--p', (/\d+/.exec(status) || [0])[0] + '%');
+  $('scanFound').hidden = $('scanAdd').hidden = !n;
+  $('scanText').textContent = !found ? status.startsWith('error') ? status.slice(7) : 'It reads every preset to see which plugin it\'s for. Nothing is changed.'
+    : [n && away === n && `${n === 1 ? 'It\'s' : 'They\'re all'} for plugins that FL Studio hasn't found on this computer`, scan.had && `You already have ${n ? scan.had : scan.had === 1 ? 'the one preset in it' : `all ${scan.had} presets in it`}`, scan.repeats && `${plural(scan.repeats, 'repeat')} left out`].filter(Boolean).join('. ') || (n ? 'Pick the ones you want.' : 'There are no presets in it.');
+  $('scanClose').textContent = found || status.startsWith('error') ? 'Close' : 'Cancel';
+  $('scanCount').textContent = '';
+  const notes = [];
+  if (found) {
+    if (Object.keys(scan.other).length) notes.push({ text: `Nowhere to put these on this computer: ${some(Object.entries(scan.other).map(([k, n]) => `${n} ${k}`), 6)}` });
+    if (scan.silent) notes.push({ text: `${plural(scan.silent, 'Nexus preset')} left out: ${scan.silent === 1 ? 'it makes' : 'they make'} no sound with the expansions you have` });
+    if (scan.places.some(p => p.own && p.title === 'Nexus')) notes.push({ text: 'Nexus presets take a second or two each. Any that make no sound with the expansions you have are left out' });
+    if (scan.bad.length) notes.push({ text: `Damaged, so left out: ${some(scan.bad)}` });
+    if (scan.closed.length) notes.push({ text: `macOS doesn't let PostProcess into ${scan.closed.join(' and ')}. Allow it in System Settings, Privacy & Security, Files and Folders, and look again`, kind: 'warn' });
+  }
+  $('scanNotes').replaceChildren(...notes.map(({ text, kind }) => h('li', { className: kind || '', textContent: text })));
+  if (n) {
+    $('scanFind').value = ''; $('scanAway').checked = away === n; $('scanAwayRow').hidden = !away || away === n;
+    $('scanAwayText').textContent = `Show ${away} more for plugins I don't have`;
+    drawScan();
+  }
+  if (!$('scan').open) $('scan').showModal();
+}
+// Groups in groups: plugins with packs in them, or the other way around. What's in one is made when it's opened
+let ticks = [];                                            // every checkbox on screen, and the presets it's for
+function tick(rows, label) {
+  const box = h('input', { type: 'checkbox', ariaLabel: label });
+  box.onchange = () => { rows.forEach(p => box.checked ? scan.chosen.add(p[0]) : scan.chosen.delete(p[0])); syncTicks(); };
+  ticks.push({ box, rows });
+  return box;
+}
+function syncTicks() {
+  for (const { box, rows } of ticks) {
+    const n = rows.reduce((sum, p) => sum + scan.chosen.has(p[0]), 0);
+    box.checked = n === rows.length && n > 0; box.indeterminate = n > 0 && n < rows.length;
+  }
+  const picked = scan.presets.filter(p => scan.chosen.has(p[0])), box = picked.some(p => scan.places[p[2]].own && scan.places[p[2]].title === 'ShaperBox');
+  $('scanCount').textContent = !picked.length ? 'Nothing picked yet' : box ? 'Close your music programs first: ShaperBox presets are among them' : 'Your music programs can stay open';
+  $('scanAdd').textContent = picked.length ? `Add ${plural(picked.length, 'preset')}` : 'Add presets'; $('scanAdd').disabled = !picked.length;
+}
+function groupOf(rows, by, level) {
+  const [first] = rows, place = scan.places[first[2]], isPlugin = by === 'plugin';
+  const name = isPlugin ? place.title : scan.packs[first[3]], body = h('div');
+  const box = h('details', {}, h('summary', {}, h('b', { textContent: name }), h('span', { textContent: `${rows.length}${isPlugin ? ', ' + placeHint(place) : ''}` })), body);
+  const fill = () => {
+    if (body.childNodes.length) return;
+    if (!level) body.append(...groups(rows, isPlugin ? 'pack' : 'plugin', 1));
+    else {
+      const list = h('ul'), more = h('button', { type: 'button' });
+      const add = () => {
+        for (const p of rows.slice(list.childNodes.length, list.childNodes.length + 200)) list.append(h('li', {}, h('label', { className: 'c', title: p[4] }, tick([p], p[1]), h('span', { textContent: p[1] }))));
+        more.hidden = list.childNodes.length >= rows.length; more.textContent = `Show ${rows.length - list.childNodes.length} more`;
+      };
+      more.onclick = () => { add(); syncTicks(); };
+      add(); body.append(list, more);
+    }
+    syncTicks();
+  };
+  box.addEventListener('toggle', () => box.open && fill());
+  return { node: h('div', { className: 'grp' }, tick(rows, `All ${rows.length} of ${name}`), box), box, fill };
+}
+function groups(rows, by, level = 0) {
+  const all = new Map();
+  for (const p of rows) { const k = by === 'plugin' ? p[2] : p[3]; all.has(k) ? all.get(k).push(p) : all.set(k, [p]); }
+  const rank = r => { const p = scan.places[r[0][2]]; return by === 'plugin' ? [!p.here, !p.own, -r.length] : [r[0][3]]; };
+  const sorted = [...all.values()].map(r => [rank(r), r]).sort(([a], [b]) => { const i = a.findIndex((x, k) => x !== b[k]); return i < 0 ? 0 : a[i] - b[i]; });
+  const made = sorted.map(([, r]) => groupOf(r, by, level));
+  if (made.length === 1) { made[0].box.open = true; made[0].fill(); }        // nothing to choose from on this level
+  return made.map(m => m.node);
+}
+function shown() {
+  const words = $('scanFind').value.toLowerCase().split(/\s+/).filter(Boolean);
+  return scan.presets.filter(p => ($('scanAway').checked || scan.places[p[2]].here)
+    && words.every(w => `${p[1]} ${scan.places[p[2]].title} ${scan.packs[p[3]]}`.toLowerCase().includes(w)));
+}
+function drawScan() {
+  const rows = shown();
+  ticks = [];
+  $('scanList').replaceChildren(...rows.length ? groups(rows, $('scanBy').value) : [h('p', { className: 'hint', textContent: 'No preset matches that' })]);
+  $('scanAllText').textContent = $('scanFind').value.trim() ? `Pick all ${rows.length} that match` : `Pick all ${rows.length}`;
+  $('scanAll').onchange = () => { rows.forEach(p => $('scanAll').checked ? scan.chosen.add(p[0]) : scan.chosen.delete(p[0])); syncTicks(); };
+  if (rows.length) ticks.push({ box: $('scanAll'), rows });
+  $('scanAll').disabled = !rows.length;
+  syncTicks();
+}
+$('scanFind').oninput = $('scanBy').onchange = drawScan;
+$('scanAway').onchange = () => {                           // out of sight is out of the pick
+  if (!$('scanAway').checked) scan.presets.forEach(p => scan.places[p[2]].here || scan.chosen.delete(p[0]));
+  drawScan();
+};
+$('scanClose').onclick = () => $('scan').close();
+$('scan').onclose = () => { if (scan) post('/api/preset/scan/stop', {}).catch(() => {}); scan = null; };
+$('scanAdd').onclick = async () => {
+  $('scanAdd').disabled = true;
+  try { await post('/api/preset/add', { scan: scan.id }, JSON.stringify([...scan.chosen])); $('scan').close(); poll(); }
+  catch (e) { $('scanCount').textContent = e.message; $('scanAdd').disabled = false; }
+};
+
+// ── What's on this computer, and the last batch that went in ──
 async function loadPresetInfo() {
   let r;
   try { r = await (await fetch('/api/preset/info')).json(); } catch (e) { return; }
@@ -1361,7 +1490,7 @@ const GUIDE = {
     steps: ['Drop a project from either program', 'Click Convert', 'Open the result. "Conversion report.md" inside it lists what you have to redo by hand'],
     note: 'No account needed. Your original project isn\'t changed.' },
   presets: { what: 'Put presets into the plugins they\'re for, without looking for folders', page: 'presets.md', needs: [],
-    steps: ['Drop a folder, a zip or single presets, for any plugin', 'If ShaperBox presets are in it, close your music programs first', 'Click Add presets. Each one goes into its plugin\'s own library, or into FL Studio\'s list for that plugin'],
+    steps: ['Drop a folder, a zip or single presets, for any plugin. Or choose the folder with all your kits, and pick from the presets you haven\'t added yet', 'If ShaperBox presets are in it, close your music programs first', 'Click Add presets. Each one goes into its plugin\'s own library, or into FL Studio\'s list for that plugin'],
     note: 'No account needed. Nothing you have is overwritten, and Undo takes them out again.' },
 };
 const tabName = m => document.querySelector(`#modes [data-mode=${m}]`).textContent;

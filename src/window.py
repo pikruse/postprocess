@@ -58,6 +58,12 @@ def is_dark():
     return _theme == "dark" or _theme != "light" and system.dark_mode()
 
 
+def pick_folder(start=""):
+    """Let the user choose a folder. None if they'd rather not."""
+    picked = _window.create_file_dialog(webview.FileDialog.FOLDER, directory=start)
+    return picked[0] if picked else None
+
+
 def show():
     """Bring the window to the front, also when it's minimized."""
     if _window:

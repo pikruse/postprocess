@@ -159,6 +159,10 @@ class Plugins:
         return (self.vst3.get(plugin.vst3) or next((n for n in names if n == plugin.name), None)
                 or next((n for n in names if _plain(n) == plain), None) or self.by_id(plugin.vst2))
 
+    def has(self, name):
+        """Is there a plugin with this name?"""
+        return any(_plain(n) == _plain(name) for n in self.first[True])
+
     def by_id(self, vst2):
         """The VST3 of a VST2 plugin. Its class id has the old id in it, in one of two places."""
         code = vst2.encode("latin-1", "replace").hex().upper()
