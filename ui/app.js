@@ -247,6 +247,8 @@ function updateButtons() {
   $('sstart').disabled = sending || !ns;
   $('postNow').textContent = nb === 1 ? 'Post now' : 'Post first beat now';
   $('postNow').disabled = sending || !nb || skips();
+  $('rpostNow').textContent = nr === 1 ? 'Post now' : 'Post first reel now';
+  $('rpostNow').disabled = sending || !nr || draft;
   $('start').disabled = sending || !nb; $('rstart').disabled = sending || !nr; $('pstart').disabled = sending || !np;
 }
 let sending = false;
@@ -647,17 +649,20 @@ $('postNow').onclick = async () => {
   const before = it.publishAt;
   it.publishAt = '';
   if (!await upload([it])) { it.publishAt = before; return render(); }
-  const rest = items.filter(it => !it.jobId), every = Math.max(0, Math.round(+$('schedEvery').value || 0));
-  let note = `"${it.title}" goes out as soon as its video is made` + ($('privacy').value === 'public' ? '' : `, as ${$('privacy').value}`);
-  if (rest.length && every && !rest.some(it => it.publishAt)) {
-    const next = new Date();
-    next.setDate(next.getDate() + every);
-    $('schedStart').value = toLocalInput(next);
-    spread(rest, next, every, 'days');
-    note += `. ${rest.length === 1 ? 'The next one is' : `The other ${rest.length} are`} set to follow from ${fmtWhen(next)}. Click Upload when you're happy with that`;
-  }
-  say(note); render();
+  say(`"${it.title}" goes out as soon as its video is made` + ($('privacy').value === 'public' ? '' : `, as ${$('privacy').value}`)
+    + follow(items, 'schedStart', $('schedEvery').value, 'days', 'Upload'));
+  render();
 };
+// After the first one, the rest follow from today, unless you gave them times already. Returns what to say about it
+function follow(list, startField, gap, unit, button) {
+  const rest = list.filter(it => !it.jobId), every = Math.max(0, Math.round(+gap || 0));
+  if (!rest.length || !every || rest.some(it => it.publishAt)) return '';
+  const next = new Date();
+  if (unit === 'hours') next.setHours(next.getHours() + every); else next.setDate(next.getDate() + every);
+  $(startField).value = toLocalInput(next);
+  spread(rest, next, every, unit);
+  return `. ${rest.length === 1 ? 'The next one is' : `The other ${rest.length} are`} set to follow from ${fmtWhen(next)}. Click ${button} when you're happy with that`;
+}
 
 // Sends beats to the queue, after signing in where that's needed. true: they're all in it
 async function upload(pending) {
@@ -998,8 +1003,27 @@ $('rschedApply').onclick = () => {
   renderReels();
 };
 
-$('rstart').onclick = async () => {
-  const pending = reels.filter(it => !it.jobId);
+$('rstart').onclick = () => sendReels(reels.filter(it => !it.jobId));
+
+// The first reel goes out right away, and the rest follow, like with beats
+$('rpostNow').onclick = async () => {
+  const it = reels.find(it => !it.jobId);
+  if (!it) return;
+  const before = it.publishAt;
+  it.publishAt = '';
+  const full = await sendReels([it]);
+  if (!it.jobId) {                                       // the page says why
+    if (full) say(`Buffer is full, so "${it.title}" stays in the list`, true);
+    it.publishAt = before;
+    return renderReels();
+  }
+  say((full ? `Buffer is full, so "${it.title}" goes out when a slot frees up. Keep the app open` : `"${it.title}" goes out in a few minutes`)
+    + follow(reels, 'rschedStart', $('rschedEvery').value, $('rschedUnit').value, 'Schedule'));
+  renderReels();
+};
+
+// Sends reels to the queue. Returns what to know if Buffer hasn't got room for all of them
+async function sendReels(pending) {
   if (!pending.length) return;
   if (accounts.buffer.state === 'out') return openSettings('buffer');
   const chans = activeChannels();
@@ -1049,12 +1073,13 @@ $('rstart').onclick = async () => {
         () => { it.igMode = effIg(it); it.channels = chans; it.draft = draft; it.trialDelay = delay; });
     }
     if (toSend.every(it => it.jobId)) say(note || 'All queued. You can minimize PostProcess, uploads keep going');
+    return note;
   } finally {
     sending = false;
     renderReels();
     setTimeout(loadCapacity, 4000);
   }
-};
+}
 
 // ═══════════════ Projects (Ableton Live ↔ FL Studio) ═══════════════
 const P_OPT_IDS = ['psaveFl', 'psaveLive', 'psaveTo', 'psamples', 'plearnFrom'];

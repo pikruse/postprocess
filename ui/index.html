@@ -131,7 +131,10 @@
       <label class="f">Gap between reels<input type="number" id="rschedEvery" min="0" step="1" value="1"></label>
       <label class="f">Unit<select id="rschedUnit"><option value="days">days</option><option value="hours">hours</option></select></label>
     </div>
-    <div class="acts"><button id="rschedApply">Apply to all reels</button></div>
+    <div class="acts">
+      <button id="rschedApply">Apply to all reels</button>
+      <button id="rpostNow" title="Sends the first reel in the list right away. Reels without a publish time follow, spaced by the gap">Post first reel now</button>
+    </div>
   </section>
 
   <section>

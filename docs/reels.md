@@ -13,6 +13,9 @@ off by then.
 
 **Just trying it out?** Tick **Save as drafts**. The posts show up in Buffer and nothing gets published.
 
+**Post first reel now** sends the top reel in the list right away. If the others have no publish times yet, they're set to follow, spaced
+by **Gap between reels**. They stay in the list until you click **Schedule**.
+
 ## Cancel or retry
 
 **Cancel** stops a reel that hasn't gone to Buffer yet. If it's already scheduled on some platforms, PostProcess says which. Delete those
