@@ -45,6 +45,10 @@
     <button id="cancelAll" class="text" hidden>Cancel all</button>
     <button id="clearDone" class="text" hidden>Clear finished</button>
   </div>
+  <section id="plan" aria-labelledby="planTitle" hidden>
+    <h3 id="planTitle">When they go out</h3>
+    <ol id="planLines" class="plan"></ol>
+  </section>
   <ul id="queue" class="list"></ul>
   <ul id="rqueue" class="list" hidden></ul>
   <ul id="pqueue" class="list" hidden></ul>
@@ -61,7 +65,7 @@
   <section class="yt">
     <h3>Schedule</h3>
     <div class="pair wide">
-      <label class="f">First beat<input type="datetime-local" id="schedStart"></label>
+      <label class="f" data-empty="Not set">First beat<input type="datetime-local" id="schedStart"></label>
       <label class="f">Days between<input type="number" id="schedEvery" min="0" step="1" value="1"></label>
     </div>
     <div class="acts">
@@ -122,7 +126,7 @@
 
   <section>
     <h3>Schedule</h3>
-    <label class="f">First reel<input type="datetime-local" id="rschedStart"></label>
+    <label class="f" data-empty="Not set">First reel<input type="datetime-local" id="rschedStart"></label>
     <div class="pair">
       <label class="f">Gap between reels<input type="number" id="rschedEvery" min="0" step="1" value="1"></label>
       <label class="f">Unit<select id="rschedUnit"><option value="days">days</option><option value="hours">hours</option></select></label>
@@ -325,6 +329,19 @@
     <button type="button" id="guideBack">Back</button>
     <button type="button" id="guideClose"></button>
   </div>
+</dialog>
+
+<!-- ───────────── Reels that would go out at once ───────────── -->
+<dialog id="postingNow" aria-labelledby="postingTitle">
+  <form method="dialog">
+    <h2 id="postingTitle"></h2>
+    <p id="postingText"></p>
+    <ol id="postingLines" class="plan"></ol>
+    <div class="foot">
+      <button id="postingYes" value="post"></button>
+      <button id="postingNo" class="primary" value="back" autofocus></button>
+    </div>
+  </form>
 </dialog>
 
 <!-- ───────────── Closing while something is going ───────────── -->

@@ -115,6 +115,9 @@ function toLocalInput(d) {
 }
 const fmtWhen = v => new Date(v).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const fmtDay = v => new Date(v).toLocaleDateString([], { month: 'short', day: 'numeric' });
+// WebKit shows today's date in an empty field, as if you had set it. The page writes over it that it's empty
+const emptyDates = () => document.querySelectorAll('[type=datetime-local]').forEach(el => el.classList.toggle('unset', !el.value));
+addEventListener('input', emptyDates);
 const inPast = v => !!v && new Date(v) <= new Date();
 
 // ── Shared settings, remembered between sessions ──
@@ -184,8 +187,10 @@ function updateFrame() {
     credit = mode === 'projects' ? 'FL projects become Ableton projects, and the other way around'
       : mode === 'presets' ? ($('sto').value === 'library' ? 'If ShaperBox presets are in it, close Ableton and other music programs first' : `They become .${$('sto').value} files`)
       : mode === 'beats' && skips() ? `The ${pending.length === 1 ? 'video is' : 'videos are'} saved in ${HERE.renders}`
-      : !dates.length ? `No publish times yet, so ${pending.length === 1 ? 'it goes' : 'they go'} out right away`
-      : dates.length === pending.length ? `Publishing ${span}` : `${dates.length} of ${pending.length} scheduled, ${span}`;
+      : mode === 'reels' && $('rdraft').checked ? 'They become drafts in Buffer, so nothing gets posted'
+      : !dates.length ? `No publish times yet, so ${pending.length === 1 ? 'it goes' : `all ${pending.length} go`} out right away`
+      : dates.length === pending.length ? `Publishing ${span}`
+      : `${pending.length - dates.length} ${pending.length - dates.length === 1 ? 'goes' : 'go'} out right away, the other ${dates.length > 1 ? dates.length + ' ' : ''}${span.includes(' to ') ? 'from' : 'on'} ${span}`;
   } else if (waiting.length) {
     head = `${plural(waiting.length, 'reel')} waiting`;
     credit = 'Buffer is full. Keep the app open and they go out as slots free up';
@@ -220,6 +225,7 @@ function updateFrame() {
   put('schemeName', scheme ? pal === PALETTES[scheme] ? pal.name : PALETTES[scheme].name : 'random');
   Scene.set({ palette: pal, heat: hot ? 1 : 0, open: now || dragging ? 1 : 0, tall, bars: !!now, wave: now ? now.wave : null,
               progress: now ? (progressOf(now) || 0) / 100 : 0, bpm: now ? parseFloat(now.bpm) || 100 : null });
+  showPlan(); emptyDates();
   updateButtons();
 }
 systemDark.addEventListener('change', updateFrame);
@@ -232,9 +238,10 @@ function setTheme(t) {
 
 function updateButtons() {
   const [nb, nr, np, ns] = [items, reels, projects, presets].map(l => l.filter(it => !it.jobId).length);
-  const verb = skips() ? 'Render' : 'Upload', draft = $('rdraft').checked;
+  const verb = skips() ? 'Render' : 'Upload', draft = $('rdraft').checked, atOnce = reels.filter(it => !it.jobId && !it.publishAt).length;
   $('start').textContent = nb ? `${verb} ${plural(nb, 'beat')}` : `${verb} beats`;
-  $('rstart').textContent = draft ? (nr ? `Save ${plural(nr, 'draft')}` : 'Save drafts') : nr ? `Schedule ${plural(nr, 'reel')}` : 'Schedule reels';
+  $('rstart').textContent = draft ? (nr ? `Save ${plural(nr, 'draft')}` : 'Save drafts')
+    : !atOnce ? (nr ? `Schedule ${plural(nr, 'reel')}` : 'Schedule reels') : atOnce === nr ? `Post ${plural(nr, 'reel')} now` : `Post ${atOnce} now, schedule ${nr - atOnce}`;
   $('pstart').textContent = np ? `Convert ${plural(np, 'project')}` : 'Convert projects';
   $('sstart').textContent = $('sto').value === 'library' ? 'Add presets' : `Save as .${$('sto').value}`;
   $('sstart').disabled = sending || !ns;
@@ -255,21 +262,29 @@ function statusText(it) {
   if (/^waiting for Buffer slot/.test(s)) return 'Waiting for a slot on ' + s.split(': ')[1];
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+// What will happen to a post that isn't sent yet. A reel that goes out at once stands out
+function planned(it) {
+  const reel = reels.includes(it), draft = reel && $('rdraft').checked;
+  if (!reel && (skips() || !items.includes(it))) return { text: 'Ready', cls: '' };
+  if (it.publishAt) return { text: `${draft ? 'Draft for' : 'Set for'} ${fmtWhen(it.publishAt)}`, cls: ' done' };
+  return { text: draft ? 'Draft' : reel ? 'Posts right away' : 'Right away', cls: reel && !draft ? ' warn' : '' };
+}
 function fillStatus(it) {
   const box = it.statusBox;
   if (!box) return;
-  const cls = 'status' + (/^error/.test(it.status) ? ' bad' : it.status === 'done' ? ' done' : isWorking(it) ? ' busy' : '');
+  const plan = it.status === 'ready' ? planned(it) : null;
+  const cls = 'status' + (plan ? plan.cls : /^error/.test(it.status) ? ' bad' : it.status === 'done' ? ' done' : isWorking(it) ? ' busy' : '');
   if (box.className !== cls) box.className = cls;
   if (it.status === 'done' && /^http/.test(it.url || '')) {
     const t = it.publishAt && !inPast(it.publishAt) ? 'Scheduled on YouTube' : 'Watch on YouTube';
     if (box.textContent !== t) box.replaceChildren(h('a', { href: it.url, target: '_blank', rel: 'noopener', textContent: t }));
   } else {
-    let t = statusText(it);
+    let t = plan ? plan.text : statusText(it);
     if (it.status === 'done' && it.isProject) t = 'Converted';
     else if (it.status === 'done' && it.isPreset) t = it.result.to === 'library' ? 'Added' : 'Saved';
     else if (it.status === 'done' && it.url)
       t = /^draft: /.test(it.url) ? 'Drafts saved: ' + it.url.slice(7).replaceAll(' · ', ', ')
-        : it.trialDelay !== undefined ? 'Scheduled on ' + it.url.replaceAll(' · ', ', ') : 'Rendered';
+        : it.trialDelay !== undefined ? (it.publishAt ? 'Scheduled on ' : 'Posting right away on ') + it.url.replaceAll(' · ', ', ') : 'Rendered';
     if (box.textContent !== t) box.textContent = t;
   }
   if (it.bars) setBars(it.bars, it);
@@ -324,6 +339,7 @@ function field(it, label, input, { cls = 's3', get, set, reset, note, hide } = {
   input.id = 'f' + (++fieldId);
   const box = h('div', { className: 'f ' + cls }, h('div', { className: 'lab' }, h('label', { textContent: label, htmlFor: input.id }), extra), input);
   input.addEventListener('input', () => { set(input.value); it.sync(); });
+  if (input.type === 'datetime-local') box.dataset.empty = 'Right away';
   it.fields.push(() => {
     if (hide) box.hidden = hide();
     const v = get() || '';
@@ -342,7 +358,7 @@ function rowShell(it, list, noun, rerender) {
   if (locked) top.append(h('h4', { className: 'name', textContent: it.title, title: it.name }), it.statusBox);
   else {
     const name = h('input', { className: 'name', value: it.title, placeholder: `${noun} name`, ariaLabel: `${noun} name`, title: it.name });
-    name.oninput = () => { it.title = name.value; it.sync(); };
+    name.oninput = () => { it.title = name.value; it.sync(); updateFrame(); };
     const x = h('button', { className: 'x', ariaLabel: `Remove ${it.title}`, title: 'Remove' }, cross());
     x.onclick = () => { list.splice(list.indexOf(it), 1); rerender(); };
     top.append(name, it.statusBox, x);
@@ -506,7 +522,7 @@ function buildBeat(it) {
       field(it, 'BPM', h('input', { placeholder: 'Auto', inputMode: 'numeric', title: 'Leave empty to detect it' }), { cls: me.youtube ? 's1' : 's2', get: () => it.bpm, set: v => { it.bpm = v; } }),
       field(it, 'Producers', prod, { cls: me.youtube ? 's2' : 's3', get: () => it.producer, set: v => { it.producer = v; } }),
       field(it, 'Publish', h('input', { type: 'datetime-local', title: 'Uploads as private, then YouTube publishes it at this time' }),
-        { hide: noYouTube, get: () => it.publishAt, set: v => { it.publishAt = v; }, note: () => ({ text: it.publishAt ? '' : 'Empty: right away', bad: !skips() && inPast(it.publishAt) }) }),
+        { hide: noYouTube, get: () => it.publishAt, set: v => { it.publishAt = v; updateFrame(); }, note: () => ({ text: '', bad: !skips() && inPast(it.publishAt) }) }),
       field(it, 'Tags', h('input'), { hide: noYouTube, get: () => effTags(it), set: v => { it.tags = v; },
         reset: { text: 'Use shared', on: () => it.tags !== null, run: () => { it.tags = null; } } }),
       field(it, 'BeatStars link', link, { hide: noYouTube, get: () => it.beatstars, set: v => { it.beatstars = v.trim(); },
@@ -798,6 +814,45 @@ function showCapacity() {
       + ($('rwhenFull').value === 'stop' ? `The other ${over} won't be sent.` : `The other ${over} will wait here, so keep the app open.`);
 }
 
+// ── When each reel goes out, all of them at a glance ──
+function planLines(list, go) {                         // go: what a click on a name does
+  return list.slice().sort(byTime).map(it => {
+    const state = !it.jobId ? 'Not sent yet' : it.status === 'done' ? (it.draft ? 'Draft in Buffer' : it.publishAt ? 'Scheduled' : 'Sent') : statusText(it);
+    const name = h(go ? 'button' : 'span', { className: go ? 'text' : '', textContent: it.title, title: it.title });
+    if (go) name.onclick = () => go(it);
+    return h('li', { className: it.publishAt || it.jobId || $('rdraft').checked ? '' : 'now' },
+      h('span', { textContent: it.publishAt ? fmtWhen(it.publishAt) : 'Right away' }), name, h('span', { textContent: go ? state : '' }));
+  });
+}
+let planKey = '';
+function showPlan() {
+  const list = mode === 'reels' ? reels.filter(it => !canRetry(it)) : [];
+  $('plan').hidden = list.length < 2;
+  const key = JSON.stringify([$('rdraft').checked, ...list.map(it => [it.title, it.publishAt, it.jobId, it.status])]);
+  if (key === planKey) return;
+  planKey = key;
+  $('planLines').replaceChildren(...planLines(list, it => { it.node.scrollIntoView({ block: 'center' }); }));
+}
+// Reels without a publish time go out at once. If that's several, or only some of the batch, it may be a slip
+async function sureToPost(list) {
+  const now = list.filter(it => !it.publishAt), rest = list.length - now.length, box = $('postingNow');
+  if (!now.length || list.length === 1 || $('rdraft').checked) return true;
+  $('postingTitle').textContent = now.length === 1 ? 'Post one of them right now?' : `Post ${now.length} reels right now?`;
+  $('postingText').textContent = now.length === 1 ? `"${now[0].title}" has no publish time, so it goes out in a few minutes.`
+    : `${rest ? 'These' : 'They'} have no publish time, so ${now.length === 2 ? 'both' : `all ${now.length}`} go out at once, in a few minutes.`;
+  $('postingLines').replaceChildren(...planLines(list));
+  $('postingYes').textContent = rest ? `Post ${now.length}, schedule ${rest}` : `Post all ${now.length} now`;
+  $('postingNo').textContent = rest ? 'Go back' : 'Set times';
+  box.returnValue = '';
+  box.showModal();
+  await new Promise(ok => box.addEventListener('close', ok, { once: true }));
+  if (box.returnValue === 'back') {
+    (rest ? now[0].node : $('rschedStart')).scrollIntoView({ block: 'center' });
+    if (!rest) $('rschedStart').focus();
+  }
+  return box.returnValue === 'post';
+}
+
 // Per-reel values follow the shared defaults until edited (null = follow)
 const effCaption = it => it.caption !== null ? it.caption : $('rcaption').value.split('{name}').join(it.title);
 const effIg = it => it.igMode !== null ? it.igMode : $('rigMode').value;
@@ -891,8 +946,8 @@ function buildReel(it) {
         note: () => { const t = reelText(it, 'instagram'), n = hashtagCount(t);
                       return { text: `${t.length}/2200` + (n ? `, ${plural(n, 'hashtag')}` : ''), bad: t.length > 2200 || n > 30 }; },
         reset: { text: 'Use shared', on: () => it.caption !== null, run: () => { it.caption = null; } } }),
-      field(it, 'Publish', h('input', { type: 'datetime-local' }), { get: () => it.publishAt, set: v => { it.publishAt = v; },
-        note: () => ({ text: it.publishAt ? '' : 'Empty: right away', bad: inPast(it.publishAt) }) }),
+      field(it, 'Publish', h('input', { type: 'datetime-local' }), { get: () => it.publishAt, set: v => { it.publishAt = v; updateFrame(); },
+        note: () => ({ text: '', bad: inPast(it.publishAt) }) }),
       field(it, 'ManyChat keyword', h('input', { placeholder: 'BEAT', title: 'Adds your "comment this word" line to the caption' }),
         { get: () => it.keyword, set: v => { it.keyword = v; kwSummary(); } }),
       field(it, 'Instagram post', ig, { cls: 's3', get: () => effIg(it), set: v => { it.igMode = v; showCapacity(); }, hide: noIg,
@@ -928,13 +983,17 @@ $('rschedApply').onclick = () => {
   const targets = reels.filter(it => !it.jobId);
   if (!targets.length) return say('Add reels first, then apply the schedule', true);
   const start = $('rschedStart').value;
+  if (!start && !targets.some(it => it.publishAt)) {
+    $('rschedStart').focus();
+    return say('Pick when the first reel goes out, then apply', true);
+  }
   if (!start) {
     targets.forEach(it => { it.publishAt = ''; });
-    say('Publish times cleared. Reels post right after they upload');
+    say(`Publish times cleared, so ${targets.length === 1 ? 'it posts' : `all ${targets.length} post`} right away`);
   } else {
     const every = Math.max(0, Math.round(+$('rschedEvery').value || 0)), unit = $('rschedUnit').value;
     spread(targets, start, every, unit);
-    say(`${plural(targets.length, 'reel')} scheduled from ${fmtWhen(start)}` + (targets.length > 1 ? `, ${plural(every, unit.slice(0, -1))} apart` : ''));
+    say(`${plural(targets.length, 'reel')} set from ${fmtWhen(start)}` + (targets.length > 1 ? `, ${plural(every, unit.slice(0, -1))} apart` : '') + '. Nothing is sent until you click the button below');
   }
   renderReels();
 };
@@ -945,7 +1004,7 @@ $('rstart').onclick = async () => {
   if (accounts.buffer.state === 'out') return openSettings('buffer');
   const chans = activeChannels();
   if (!Object.keys(chans).length) return say('Pick at least one channel to post to', true);
-  if (blockedBy(pending, reelProblems)) return;
+  if (blockedBy(pending, reelProblems) || !await sureToPost(pending)) return;
 
   sending = true; updateButtons();
   try {
