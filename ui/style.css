@@ -190,12 +190,23 @@ h4.name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: now
 .rowTop button { flex: none; }
 .rowTop .x { width: 30px; height: 30px; padding: 0; border-color: transparent; display: grid; place-items: center; }
 .x svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.8; fill: none; }
+.rowTop .grip { width: 22px; height: 30px; padding: 0; margin: 0 -6px 0 -7px; border-color: transparent; display: grid; place-items: center; color: var(--soft); }
+.grip, .row:not(.locked) .poster { cursor: grab; touch-action: none; }
+.grip:hover { color: var(--ink); }
+.grip svg { width: 10px; height: 16px; fill: currentColor; }
 .poster { width: 72px; height: 128px; flex: none; border-radius: 3px; background: var(--field); }
 .locked .poster { width: 45px; height: 80px; }
 .row .body { container-type: inline-size; }
 .fields { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px 14px; }
 .s1 { grid-column: span 1; } .s2 { grid-column: span 2; } .s3 { grid-column: span 3; } .full { grid-column: 1 / -1; }
 .cap { grid-column: span 6; grid-row: span 2; grid-template-rows: auto 1fr; } .cap textarea { height: 100% !important; }
+/* While you drag one, the rows are a line each, so that more of them fit */
+.sorting, .sorting * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.sorting .row { padding: 10px 0; }
+.sorting .row:not(.locked) :is(.fields, .bars, .notes) { display: none; }
+.sorting .poster { width: 27px; height: 48px; }
+.sorting .locked { opacity: .5; }
+.sorting .moving { position: relative; z-index: 1; background: var(--bg); box-shadow: 0 0 0 1px var(--edge), 0 6px 18px color-mix(in srgb, #140a08 22%, transparent); }
 @container (max-width: 760px) {
   .fields { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .cap { grid-column: 1 / -1; grid-row: auto; }

@@ -307,7 +307,9 @@ function setBars(el, it) {
 }
 
 // ── Building blocks for rows ──
-const cross = () => { const b = h('span'); b.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg>'; return b.firstChild; };
+const svg = (box, inside) => { const b = h('span'); b.innerHTML = `<svg viewBox="0 0 ${box}" aria-hidden="true">${inside}</svg>`; return b.firstChild; };
+const cross = () => svg('12 12', '<path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/>');
+const dots = () => svg('10 16', [2, 8, 14].map(y => `<circle cx="2" cy="${y}" r="1.5"/><circle cx="8" cy="${y}" r="1.5"/>`).join(''));
 
 let fieldId = 0;
 // A labelled field. get(): what to show · set(v): typed value · reset: {on(), text, run()} drops an override · note(): {text, bad}
@@ -345,6 +347,11 @@ function rowShell(it, list, noun, rerender) {
     name.oninput = () => { it.title = name.value; it.sync(); };
     const x = h('button', { className: 'x', ariaLabel: `Remove ${it.title}`, title: 'Remove' }, cross());
     x.onclick = () => { list.splice(list.indexOf(it), 1); rerender(); };
+    if (list === items || list === reels) {              // see sortable()
+      const grip = h('button', { type: 'button', className: 'grip', title: 'Drag to change the order' }, dots());
+      it.fields.push(() => { grip.hidden = unsent(list).length < 2; grip.ariaLabel = `Move ${it.title}. Use the up and down arrow keys`; });
+      top.append(grip);
+    }
     top.append(name, it.statusBox, x);
   }
   if (locked) {
@@ -386,6 +393,97 @@ function syncList(ul, list, build) {
     it.sync();
   });
   updateFrame();
+}
+
+// ── The order of what isn't sent yet: drag a row by its grip or its picture, or use the arrow keys on the grip ──
+const unsent = list => list.filter(it => !it.jobId);
+function arrange(list, order, times) {
+  const next = order.values();
+  list.forEach((it, i) => { if (!it.jobId) list[i] = next.next().value; });
+  order.forEach((it, k) => { it.publishAt = times[k]; });
+}
+// Once all of them have a publish time, the times stay where they are and the posts move through them. Until then each
+// one keeps its own, so that moving a post never leaves it without the time you gave it
+function move(list, it, to) {
+  const order = unsent(list), times = order.map(x => x.publishAt), planned = times.every(Boolean);
+  order.splice(to, 0, ...order.splice(order.indexOf(it), 1));
+  arrange(list, order, planned ? times : order.map(x => x.publishAt));
+}
+function sayMoved(list, it) {
+  say(`"${it.title}" is now number ${unsent(list).indexOf(it) + 1}` + (it.publishAt ? `, on ${fmtWhen(it.publishAt)}` : ''));
+}
+function sortable(ul, list, rerender) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  // Where a row belongs in the window, whatever it's being moved by
+  const topOf = it => ul.getBoundingClientRect().top + it.node.offsetTop - ul.offsetTop;
+  function step(it, to) {
+    const before = new Map(unsent(list).map(x => [x, topOf(x)]));
+    move(list, it, to); rerender();
+    if (!calm.matches) for (const [x, top] of before)
+      if (x !== it && top !== topOf(x)) x.node.animate([{ transform: `translateY(${top - topOf(x)}px)` }, { transform: 'none' }], { duration: 140, easing: 'ease-out' });
+  }
+
+  ul.addEventListener('keydown', e => {
+    const by = { ArrowUp: -1, ArrowDown: 1 }[e.key], grip = e.target.closest('.grip');
+    if (!by || !grip || sending) return;
+    e.preventDefault();
+    const it = list.find(x => x.node.contains(grip)), to = unsent(list).indexOf(it) + by;
+    if (to < 0 || to >= unsent(list).length) return;
+    step(it, to); grip.focus(); sayMoved(list, it);
+    it.node.scrollIntoView({ block: 'nearest' });
+  });
+
+  ul.addEventListener('pointerdown', e => {
+    if (e.button || sending || !e.target.closest('.grip, .poster')) return;
+    const it = list.find(x => x.node.contains(e.target)), order = unsent(list), times = order.map(x => x.publishAt);
+    if (it.jobId || order.length < 2) return;
+    e.preventDefault();
+    const from = e.clientY;
+    let y = from, grab = null;                           // grab: how far down the row you hold it, once it moves
+    const place = () => {
+      const { top: first, bottom } = ul.getBoundingClientRect(), middle = x => topOf(x) + x.node.offsetHeight / 2;
+      const top = Math.max(first, Math.min(bottom - it.node.offsetHeight, y - grab));      // it stays in the list
+      for (;;) {
+        const now = unsent(list), i = now.indexOf(it);
+        if (i > 0 && top < middle(now[i - 1])) step(it, i - 1);
+        else if (i < now.length - 1 && top + it.node.offsetHeight > middle(now[i + 1])) step(it, i + 1);
+        else break;
+      }
+      it.node.style.transform = `translateY(${top - topOf(it)}px)`;
+    };
+    const frame = () => {                                // near the edge of the window, the list scrolls along
+      if (grab === null) return;
+      const edge = 70, over = Math.min(0, y - edge) + Math.max(0, y - innerHeight + edge);
+      if (over) scrollBy(0, Math.max(-edge, Math.min(edge, over)) / 5);
+      place();
+      requestAnimationFrame(frame);
+    };
+    const moved = e => {
+      y = e.clientY;
+      if (grab !== null || Math.abs(y - from) < 4) return;
+      if (document.activeElement) document.activeElement.blur();      // a field you're in doesn't take new values
+      ul.classList.add('sorting'); it.node.classList.add('moving');
+      grab = it.node.offsetHeight / 2;                   // the rows are one line now, so bring this one back to the pointer
+      scrollBy(0, topOf(it) - (y - grab));
+      frame();
+    };
+    const end = keep => {
+      stop.abort();
+      if (grab === null) return;
+      if (keep) place(); else arrange(list, order, times);
+      const top = it.node.getBoundingClientRect().top;
+      grab = null;
+      ul.classList.remove('sorting'); it.node.classList.remove('moving'); it.node.style.transform = '';
+      rerender();
+      scrollBy(0, topOf(it) - top);
+      it.node.scrollIntoView({ block: 'nearest' });
+      if (order.some((x, i) => x !== unsent(list)[i])) sayMoved(list, it);
+    };
+    const stop = new AbortController(), on = (type, run, target = ul) => target.addEventListener(type, run, { signal: stop.signal });
+    ul.setPointerCapture(e.pointerId);
+    on('pointermove', moved); on('pointerup', () => end(true)); on('pointercancel', () => end(false));
+    on('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); end(false); } }, window);
+  });
 }
 
 // ═══════════════ Beats ═══════════════
@@ -527,6 +625,7 @@ function buildBeat(it) {
   return h('li', { className: 'row' + (locked ? ' locked' : '') }, body);
 }
 const render = () => syncList($('queue'), items, buildBeat);
+sortable($('queue'), items, render);
 
 const syncBeats = () => {
   $('defLinkField').hidden = $('bsUpload').checked || skips();      // only used when beats aren't sent to BeatStars
@@ -914,6 +1013,7 @@ function buildReel(it) {
   return h('li', { className: 'row' + (locked ? ' locked' : '') }, it.poster || null, body);
 }
 const renderReels = () => { syncList($('rqueue'), reels, buildReel); kwSummary(); showCapacity(); };
+sortable($('rqueue'), reels, renderReels);
 const syncReels = () => {
   $('trialDelayField').hidden = !$('rigMode').value.startsWith('both') && !reels.some(it => !it.jobId && effIg(it).startsWith('both'));
   reels.forEach(it => it.sync && it.sync());
