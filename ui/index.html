@@ -126,14 +126,15 @@
 
   <section>
     <h3>Schedule</h3>
-    <label class="f" data-empty="Not set">First reel<input type="datetime-local" id="rschedStart"></label>
+    <fieldset><legend>First reel</legend>
+      <div class="pick">
+        <label><input type="radio" name="rfirst" id="rfirstTime" checked><span>Set a time</span></label>
+        <label><input type="radio" name="rfirst" id="rfirstNow"><span>Post now</span></label>
+      </div></fieldset>
+    <label class="f" id="rstartField" data-empty="Not set"><span id="rstartLabel"></span><input type="datetime-local" id="rschedStart"></label>
     <div class="pair">
       <label class="f">Gap between reels<input type="number" id="rschedEvery" min="0" step="1" value="1"></label>
       <label class="f">Unit<select id="rschedUnit"><option value="days">days</option><option value="hours">hours</option></select></label>
-    </div>
-    <div class="acts">
-      <button id="rschedApply">Apply to all reels</button>
-      <button id="rpostNow" title="Sends the first reel in the list right away. Reels without a publish time follow, spaced by the gap">Post first reel now</button>
     </div>
   </section>
 
@@ -274,7 +275,7 @@
     <h2 id="settingsTitle">Settings</h2>
     <section>
       <h3 id="themeTitle">Appearance</h3>
-      <div id="themes" role="radiogroup" aria-labelledby="themeTitle">
+      <div id="themes" class="pick" role="radiogroup" aria-labelledby="themeTitle">
         <label><input type="radio" name="theme" value="system"><span>Follow system</span></label>
         <label><input type="radio" name="theme" value="light"><span>Light</span></label>
         <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
