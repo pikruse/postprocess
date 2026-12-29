@@ -19,8 +19,8 @@ in Buffer. **Retry** only does the platforms that are left, and reuses the uploa
 
 ## Change the order
 
-Drag a reel by its picture or the dots next to its name. Once all reels have a publish time, the times stay in place and the reels
-move through them. With reels that have no time yet, each one keeps its own. A reel you've already sent can't be moved.
+Drag a reel by its picture or the dots next to its name. The times stay in place and the reels move through them, so the one you put on
+top goes out first. A reel you've already sent can't be moved.
 
 ## Instagram
 

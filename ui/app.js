@@ -347,12 +347,12 @@ function rowShell(it, list, noun, rerender) {
     name.oninput = () => { it.title = name.value; it.sync(); };
     const x = h('button', { className: 'x', ariaLabel: `Remove ${it.title}`, title: 'Remove' }, cross());
     x.onclick = () => { list.splice(list.indexOf(it), 1); rerender(); };
+    top.append(name, it.statusBox, x);
     if (list === items || list === reels) {              // see sortable()
       const grip = h('button', { type: 'button', className: 'grip', title: 'Drag to change the order' }, dots());
       it.fields.push(() => { grip.hidden = unsent(list).length < 2; grip.ariaLabel = `Move ${it.title}. Use the up and down arrow keys`; });
-      top.append(grip);
+      top.prepend(grip);
     }
-    top.append(name, it.statusBox, x);
   }
   if (locked) {
     const stop = h('button', { textContent: 'Cancel', ariaLabel: `Cancel ${it.title}` });
@@ -402,15 +402,14 @@ function arrange(list, order, times) {
   list.forEach((it, i) => { if (!it.jobId) list[i] = next.next().value; });
   order.forEach((it, k) => { it.publishAt = times[k]; });
 }
-// Once all of them have a publish time, the times stay where they are and the posts move through them. Until then each
-// one keeps its own, so that moving a post never leaves it without the time you gave it
+// The times stay where they are, and the posts move through them
 function move(list, it, to) {
-  const order = unsent(list), times = order.map(x => x.publishAt), planned = times.every(Boolean);
+  const order = unsent(list), times = order.map(x => x.publishAt);
   order.splice(to, 0, ...order.splice(order.indexOf(it), 1));
-  arrange(list, order, planned ? times : order.map(x => x.publishAt));
+  arrange(list, order, times);
 }
 function sayMoved(list, it) {
-  say(`"${it.title}" is now number ${unsent(list).indexOf(it) + 1}` + (it.publishAt ? `, on ${fmtWhen(it.publishAt)}` : ''));
+  say(`"${it.title}" is now number ${unsent(list).indexOf(it) + 1}` + (it.publishAt ? `, on ${fmtWhen(it.publishAt)}` : unsent(list).some(x => x.publishAt) ? ', and goes out right away' : ''));
 }
 function sortable(ul, list, rerender) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
