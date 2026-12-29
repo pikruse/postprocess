@@ -15,9 +15,9 @@ PostProcess is in beta. It works, but you may run into bugs. [Tell me about them
 
 | Your computer | Download |
 |---|---|
-| Mac with an M-series chip | [PostProcess-apple-silicon.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.3/PostProcess-apple-silicon.pkg) |
-| Mac with an Intel chip | [PostProcess-intel.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.3/PostProcess-intel.pkg) |
-| Windows 10 or 11 | [PostProcess-Setup.exe](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.3/PostProcess-Setup.exe) |
+| Mac with an M-series chip | [PostProcess-apple-silicon.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.4/PostProcess-apple-silicon.pkg) |
+| Mac with an Intel chip | [PostProcess-intel.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.4/PostProcess-intel.pkg) |
+| Windows 10 or 11 | [PostProcess-Setup.exe](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.4/PostProcess-Setup.exe) |
 
 PostProcess used to be called Runout. [Coming from Runout](docs/install.md#coming-from-runout) says how to switch. Your logins come along.
 
