@@ -74,8 +74,10 @@ in the window, renders two videos, converts a project both ways, checks that it 
 | `beatstars_uploader.py` | Works BeatStars Studio in Chrome, with Playwright |
 | `buffer_uploader.py` | Uploads videos to Buffer and schedules the posts |
 | `src/daw/` | Ableton ↔ FL. Start at `convert.py` (Ableton to FL) and `fl_to_live.py` (FL to Ableton) |
+| `src/presets.py` | Finds the presets in a folder, sees which plugin each is for, and puts it into that plugin's library or FL Studio's list. `packaging/presets_check.py` tests it |
+| `src/fst.py` | Reads FL Studio's preset files, and finds FL's preset folders and the plugins it knows |
 | `src/shaperbox.py` | ShaperBox presets (.fst, .fxp, .vstpreset) into ShaperBox's library, or into another format. `packaging/shaperbox_check.py` tests it |
-| `src/grossbeat.py` | Gross Beat presets (.fst) into FL Studio's list, or into banks (.fxb) for the separate plugin. `packaging/grossbeat_check.py` tests it |
+| `src/grossbeat.py` | Gross Beat presets (.fst) into banks (.fxb) for the separate plugin. `packaging/grossbeat_check.py` tests it |
 | `packaging/` | The app bundle, the installers and the checks that run on them |
 
 In `src/daw/`, `als.py` and `als_write.py` read and write Live sets, `flp_read.py` and `flp.py` do FL projects, `wrapper.py` and `states.py`

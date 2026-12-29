@@ -1,26 +1,17 @@
 # Gross Beat presets
 
 Puts Gross Beat presets (`.fst`) into Gross Beat in FL Studio, so you don't have to look for the right folder. A pack gets a section of its
-own in the preset list.
+own in the preset list. It works like [every other plugin's presets](presets.md):
 
 1. Open the **Presets** tab and drop a folder, a zip or single `.fst` files.
-2. Click **Add presets**. FL Studio can stay open, unless there are ShaperBox presets in it too.
+2. Click **Add presets**.
 3. In FL Studio, open Gross Beat and right-click the **preset arrows** at the top of its window. The section has the name of the pack. A
    single preset is in the list itself.
 
 If they aren't there yet, restart FL Studio.
 
 - **Each preset is a full bank:** 36 time slots, 36 volume slots and the settings. Opening one replaces what's in that Gross Beat.
-- **Mixer presets** work too. Each Gross Beat in them becomes a preset, and the other effects are left out.
-- **Repeats,** presets you already have and presets for other plugins are left out, so you can drop a whole kit folder.
-- **Your own files** aren't changed, and nothing in FL Studio is overwritten. A different preset with the same name gets a number.
-- **On a Mac,** allow access to your Documents folder when macOS asks. FL Studio keeps its presets there.
-
-## To take them out again
-
-Click **Show in Finder** (or **Show in File Explorer**) on the finished pack, and delete its folder. They're in FL Studio's
-[user data folder](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/envsettings_files.htm), under
-`FL Studio/Presets/Plugin presets/Effects/Gross Beat`.
+- **Mixer presets** work too. Each Gross Beat in them becomes a preset.
 
 ## For the separate plugin
 

@@ -52,6 +52,20 @@ def rows(sql="SELECT name, version, custom FROM presets WHERE author = '' ORDER 
         con.close()
 
 
+def library():
+    """An empty made-up library, like ShaperBox makes on its first start."""
+    sb.LIBRARY.mkdir()
+    con = sqlite3.connect(sb.LIBRARY / "presets.db")
+    for table, columns in sb.COLUMNS.items():
+        con.execute(f'CREATE TABLE {table} ({", ".join(f"[{c}]" for c in columns)})')
+    con.execute("INSERT INTO presets VALUES ('f00', 'Factory', 'Cableguys', '0', 60, 'time')")
+    con.commit(); con.close()
+
+
+def add(folder, title, should_stop=lambda: False):
+    return sb.add(sb.collect(folder)[0], title, lambda f: None, should_stop)
+
+
 def main():
     sb.open_hosts()                                      # the real one: it only has to run here
     with tempfile.TemporaryDirectory() as tmp:
@@ -65,38 +79,34 @@ def main():
             (pack / path).parent.mkdir(parents=True, exist_ok=True)
             (pack / path).write_bytes(blob)
 
-        assert "no library" in refused(sb.run, pack, "Pack")
-        sb.LIBRARY.mkdir()
-        con = sqlite3.connect(sb.LIBRARY / "presets.db")
-        for table, columns in sb.COLUMNS.items():
-            con.execute(f'CREATE TABLE {table} ({", ".join(f"[{c}]" for c in columns)})')
-        con.execute("INSERT INTO presets VALUES ('f00', 'Factory', 'Cableguys', '0', 60, 'time')")
-        con.commit(); con.close()
-
+        assert "no library" in refused(add, pack, "Pack")
+        library()
         open_now.append("Ableton Live")
-        assert "Close Ableton Live" in refused(sb.run, pack, "Pack")
+        assert "Close Ableton Live" in refused(add, pack, "Pack")
         open_now.clear()
         assert not rows() and sb.last_added() is None and not list(sb.LIBRARY.rglob("*.dat"))
 
-        r = sb.run(pack, "Pack")
-        assert (r["added"], r["had"], r["repeats"], r["bad"]) == (3, 0, 1, ["bad.fst", "cut.fst", "other.fst"]), r
+        found, repeats, bad = sb.collect(pack)
+        assert (len(found), repeats, [name for name, _ in bad]) == (3, 1, ["bad.fst", "cut.fst", "other.fst"])
+        assert not any(sb.has(p["name"], p["chunk"], *sb.there())[0] for p in found) and add(pack, "Pack") == (3, 0)
+        assert [sb.has(p["name"], p["chunk"], *sb.there())[:2] for p in found] == [(True, "One"), (True, "Two é"), (True, "One 2")]
         assert rows() == [("One", 59, "time,compressor"), ("One 2", 59, "time,compressor"), ("Two é", 22, "volume")], rows()
         assert len(rows("SELECT * FROM queue")) == 3 * 7
         for (key,) in rows("SELECT hash FROM presets WHERE author = ''"):
             assert sb._file(key).read_bytes().startswith(sb.MAGIC) and b"FL adds" not in sb._file(key).read_bytes()
         assert len(list(sb.KEPT.glob("*.db"))) == 1
 
-        r = sb.run(pack, "Again")
-        assert (r["added"], r["had"]) == (0, 3) and sb.last_added()["title"] == "Pack"
+        assert add(pack, "Again") == (0, 3) and sb.last_added()["title"] == "Pack"
 
         (tmp / "more").mkdir(); (tmp / "more/Late.fst").write_bytes(fst(mark="late"))
-        calls = iter([False, False, True])                     # stops in the middle
+        (tmp / "two").mkdir(); (tmp / "two/One.fst").write_bytes(fst(mark="first")); (tmp / "two/Two.fst").write_bytes(fst(mark="second"))
+        calls = iter([False])                                  # stops in the middle
         try:
-            sb.run(pack, "Stopped", should_stop=lambda: next(calls, True))
+            add(tmp / "two", "Stopped", lambda: next(calls, True))
             raise AssertionError("it should have stopped")
         except sb.Cancelled:
-            pass
-        assert sb.run(tmp / "more", "More")["added"] == 1 and sb.last_added()["title"] == "More"
+            assert len(rows()) == 3 and len(list(sb.LIBRARY.rglob("*.dat"))) == 3
+        assert add(tmp / "more", "More") == (1, 0) and sb.last_added()["title"] == "More"
         assert sb.undo() == 1 and sb.undo() == 3 and not rows() and not rows("SELECT * FROM queue")
         assert not list(sb.LIBRARY.rglob("*.dat")) and rows("SELECT name FROM presets") == [("Factory",)]
         assert "nothing to undo" in refused(sb.undo)
@@ -122,11 +132,11 @@ def main():
         (mix / "One.vstpreset").write_bytes(sb.vst3(sb.read(fst())))
         m = sb.run(mix, "Mix", kind="fxp", save_to=tmp / "out")
         assert m["added"] == 2 and m["repeats"] == 1 and len(list(Path(m["output"]).iterdir())) == 2, m
-        assert sb.run(mix, "Mix")["added"] == 2 and sb.undo() == 2
+        assert add(mix, "Mix") == (2, 0) and sb.undo() == 2
 
         con = sqlite3.connect(sb.LIBRARY / "presets.db")
         con.execute("ALTER TABLE presets ADD COLUMN surprise"); con.commit(); con.close()
-        assert "doesn't know" in refused(sb.run, pack, "Pack") and not rows()
+        assert "doesn't know" in refused(add, pack, "Pack") and not rows()
     print(json.dumps({"shaperbox": "fine"}))
 
 

@@ -263,25 +263,18 @@ def _change(work):
 
 
 @_one_at_a_time
-def _add(presets, title, progress, should_stop):
+def add(presets, title, progress, should_stop):
     """Add presets under MY PRESETS. Returns (how many, how many it already had)."""
     before, new = _history(), []
 
     def work(con):
-        keys = {r[0] for r in con.execute("SELECT hash FROM presets")}
-        names = {r[0] for r in con.execute("SELECT name FROM presets WHERE author = ''")}
+        keys, names = _there(con)
         had = 0
         for n, p in enumerate(presets):
             if should_stop():
                 raise Cancelled()
-            name, k = p["name"], 1
-            while True:             # another preset with this name? Then this one becomes "name 2"
-                key = hashlib.md5(p["chunk"] + name.encode("utf-8", "replace")).hexdigest()
-                if key in keys or name not in names:
-                    break
-                k += 1
-                name = f"{p['name']} {k}"
-            if key in keys:
+            here, name, key = has(p["name"], p["chunk"], keys, names)
+            if here:
                 had += 1
                 continue
             keys.add(key); names.add(name); new.append(key)
@@ -305,6 +298,27 @@ def _add(presets, title, progress, should_stop):
         if new and KEPT.is_dir():
             write_private(KEPT / "added.json", json.dumps(before))
         raise
+
+
+def there():
+    """What the library has now, for has(): the presets and the names in MY PRESETS."""
+    with closing(sqlite3.connect(f"{(LIBRARY / 'presets.db').as_uri()}?mode=ro", uri=True, timeout=3)) as con:
+        return _there(con)
+
+
+def _there(con):
+    return {r[0] for r in con.execute("SELECT hash FROM presets")}, {r[0] for r in con.execute("SELECT name FROM presets WHERE author = ''")}
+
+
+def has(name, chunk, keys, names):
+    """(is this preset in the library, the name it has or would get, its key). Another preset with this name? Then this one is "name 2"."""
+    own, k = name, 1
+    while True:
+        key = hashlib.md5(chunk + own.encode("utf-8", "replace")).hexdigest()
+        if key in keys or own not in names:
+            return key in keys, own, key
+        k += 1
+        own = f"{name} {k}"
 
 
 def last_added():
@@ -336,8 +350,8 @@ def undo():
 
 # ── The whole job ────────────────────────────────────────────
 
-def run(source, title, kind=None, save_to=None, log=print, progress=lambda f: None, should_stop=lambda: False):
-    """Presets from a folder or zip into ShaperBox's library, or as files of a kind ("fxp", "vstpreset") into save_to."""
+def run(source, title, kind, save_to, log=print, progress=lambda f: None, should_stop=lambda: False):
+    """ShaperBox presets from a folder or zip, as files of a kind ("fxp", "vstpreset") into save_to."""
     with tempfile.TemporaryDirectory(prefix="postprocess-") as tmp:
         folder = Path(source)
         if folder.is_file():
@@ -351,12 +365,7 @@ def run(source, title, kind=None, save_to=None, log=print, progress=lambda f: No
             raise OnlyGrossBeat("These are presets for Gross Beat, not for ShaperBox")
         if not presets:
             raise Problem("None of these files has a ShaperBox preset in it" if bad else "There are no .fst, .fxp or .vstpreset files in it")
-        result = {"to": kind or "library", "added": len(presets), "had": 0, "repeats": repeats, "gross": gross,
-                  "bad": [name for name, why in bad if why != FOR_GROSS_BEAT], "output": None}
-        if kind:
-            result["output"] = str(_save(presets, kind, save_to, title, progress, should_stop))
-        else:
-            result["added"], result["had"] = _add(presets, title, progress, should_stop)
-    log(f"  {title}: {result['added']} {f'saved as .{kind} in ' + result['output'] if kind else 'added to ShaperBox'}, "
-        f"{result['had']} already there, {repeats} repeats, {len(bad)} without a preset")
-    return result
+        out = _save(presets, kind, save_to, title, progress, should_stop)
+    log(f"  {title}: {len(presets)} saved as .{kind} in {out}, {repeats} repeats, {len(bad)} without a preset")
+    return {"to": kind, "added": len(presets), "had": 0, "repeats": repeats, "gross": gross, "bad": [name for name, why in bad if why != FOR_GROSS_BEAT],
+            "output": str(out)}

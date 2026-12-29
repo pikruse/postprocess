@@ -37,7 +37,7 @@
   <input type="file" id="rfile" multiple accept="video/*,.mp4,.mov,.m4v,.webm" hidden>
   <input type="file" id="pfile" multiple accept=".als,.flp,.zip" hidden>
   <input type="file" id="pfolder" webkitdirectory hidden>
-  <input type="file" id="sfile" multiple accept=".fst,.fxp,.vstpreset,.zip" hidden>
+  <input type="file" id="sfile" multiple accept=".fst,.fxp,.fxb,.vstpreset,.serumpreset,.h2p,.spf2,.sbl,.sbe2,.impreset,.bin,.zip" hidden>
 
   <div class="listHead" id="listHead" hidden>
     <span id="count"></span>
@@ -214,27 +214,28 @@
   </div>
 </aside>
 
-<!-- ───────────── ShaperBox settings ───────────── -->
+<!-- ───────────── Preset settings ───────────── -->
 <aside id="presetsMode" hidden>
   <section>
     <h3>What to drop</h3>
-    <p class="hint">Presets for ShaperBox (.fst, .fxp or .vstpreset) or Gross Beat (.fst): files, a folder or a zip. Repeats are left out.</p>
+    <p class="hint">Presets for any plugin: files, a folder or a zip. Repeats and presets you already have are left out.</p>
   </section>
 
   <section>
     <h3>Do this with them</h3>
     <label class="f">Presets go<select id="sto">
-      <option value="library">Into ShaperBox and Gross Beat</option>
+      <option value="library">Where they belong</option>
       <optgroup label="Only ShaperBox presets">
         <option value="fxp">Into .fxp files</option>
         <option value="vstpreset">Into .vstpreset files</option></optgroup>
       <optgroup label="Only Gross Beat presets">
-        <option value="fl">Into Gross Beat in FL Studio</option>
         <option value="fxb">Into .fxb banks for the separate plugin</option></optgroup></select></label>
-    <p class="hint" id="sgross"></p>
+    <p class="hint" id="sgross">For the separate Gross Beat plugin for Windows. FL Studio's own Gross Beat can't open these. Each preset becomes a bank with all its slots. The plugin's trial version can't load them.</p>
     <div id="slibrary">
-      <p class="hint" id="slibraryHint"></p>
-      <details class="help"><summary>Do they sync to my Cableguys account?</summary>
+      <p class="hint">Serum, Spire, Hive, Looperator, ShaperBox, ZENOLOGY banks, autochroma and, on a Mac, Nexus go into the plugin's own library, so every program has them.</p>
+      <p class="hint" id="sfl"></p>
+      <p class="hint" id="sbox"></p>
+      <details class="help"><summary>Do ShaperBox presets sync to my Cableguys account?</summary>
         <p>They're queued like presets you save in ShaperBox yourself, so they may. Undo takes them out on this computer, but maybe not online.</p></details>
     </div>
     <label class="f" id="ssaveField">Save in<input id="ssaveTo" spellcheck="false" placeholder="~/Downloads"></label>

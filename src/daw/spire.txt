@@ -1,0 +1,53 @@
+mode poly bend_up bend_dn glide_log glide drift x-comp velocity volume eq_band eq_power eq_low_frq eq_low_Q eq_low_lev eq_mid_frq eq_mid_Q eq_mid_lev
+eq_hi_frq eq_hi_Q eq_hi_lev mix_osc1 mix_osc2 mix_osc3 mix_osc4 osc1_type osc1_oct osc1_note osc1_fine osc1_ctrlA osc1_ctrlB osc1_phase osc1_wave
+osc1_wtmix osc1_udet osc1_uwid osc1_ucnt osc1_uoct osc1_uden osc1_pan osc1_ana osc1_inv osc1_key osc1_mixto osc2_type osc2_oct osc2_note osc2_fine
+osc2_ctrlA osc2_ctrlB osc2_phase osc2_wave osc2_wtmix osc2_udet osc2_uwid osc2_ucnt osc2_uoct osc2_uden osc2_pan osc2_ana osc2_inv osc2_key osc2_mixto
+osc3_type osc3_oct osc3_note osc3_fine osc3_ctrlA osc3_ctrlB osc3_phase osc3_wave osc3_wtmix osc3_udet osc3_uwid osc3_ucnt osc3_uoct osc3_uden
+osc3_pan osc3_ana osc3_inv osc3_key osc3_mixto osc4_type osc4_oct osc4_note osc4_fine osc4_ctrlA osc4_ctrlB osc4_phase osc4_wave osc4_wtmix osc4_udet
+osc4_uwid osc4_ucnt osc4_uoct osc4_uden osc4_pan osc4_ana osc4_inv osc4_key osc4_mixto flt1_type flt1_mode flt1_cut flt1_res flt2_type flt2_mode
+flt2_cut flt2_res flt_rout flt_link flt_balance flt_keytrack env1_att env1_dec env1_sus env1_slt env1_sll env1_rel env1_att_crv env1_dec_crv
+env1_slp_crv env1_rel_crv env1_target1 env1_amt1 env1_vel1 env1_target2 env1_amt2 env1_vel2 env2_att env2_dec env2_sus env2_slt env2_sll env2_rel
+env2_att_crv env2_dec_crv env2_slp_crv env2_rel_crv env2_target1 env2_amt1 env2_vel1 env2_target2 env2_amt2 env2_vel2 env3_att env3_dec env3_sus
+env3_slt env3_sll env3_rel env3_att_crv env3_dec_crv env3_slp_crv env3_rel_crv env3_target1 env3_amt1 env3_vel1 env3_target2 env3_amt2 env3_vel2
+env4_att env4_dec env4_sus env4_slt env4_sll env4_rel env4_att_crv env4_dec_crv env4_slp_crv env4_rel_crv env4_target1 env4_amt1 env4_vel1
+env4_target2 env4_amt2 env4_vel2 lfo1_rate lfo1_time lfo1_sym lfo1_sync lfo1_mono lfo1_morph lfo1_phase lfo1_form lfo1_amp lfo1_fadein lfo1_target1
+lfo1_amt1 lfo1_vel1 lfo1_target2 lfo1_amt2 lfo1_vel2 lfo2_rate lfo2_time lfo2_sym lfo2_sync lfo2_mono lfo2_morph lfo2_phase lfo2_form lfo2_amp
+lfo2_fadein lfo2_target1 lfo2_amt1 lfo2_vel1 lfo2_target2 lfo2_amt2 lfo2_vel2 lfo3_rate lfo3_time lfo3_sym lfo3_sync lfo3_mono lfo3_morph lfo3_phase
+lfo3_form lfo3_amp lfo3_fadein lfo3_target1 lfo3_amt1 lfo3_vel1 lfo3_target2 lfo3_amt2 lfo3_vel2 lfo4_rate lfo4_time lfo4_sym lfo4_sync lfo4_mono
+lfo4_morph lfo4_phase lfo4_form lfo4_amp lfo4_fadein lfo4_target1 lfo4_amt1 lfo4_vel1 lfo4_target2 lfo4_amt2 lfo4_vel2 shp_mode shp_band shp_drive
+shp_bit shp_sr shp_hicut shp_lowcut shp_wet shp_hq phs_stages phs_freq phs_fback phs_spread phs_rate phs_depth phs_wet phs_pre chr_delay chr_mode
+chr_fback chr_rate chr_depth chr_wide chr_hicut chr_lowcut chr_wet del_timeL del_timeR del_stimeL del_stimeR del_pingpong del_sync del_rate del_fback
+del_wide del_modulate del_color del_wet rev_mode rev_sync rev_pretime rev_pretimeS rev_damp rev_wide rev_decay rev_color rev_wet slot1_Src1 slot1_Src2
+slot1_Amt1 slot1_Trg1 slot1_Amt2 slot1_Trg2 slot1_Amt3 slot1_Trg3 slot1_Amt4 slot1_Trg4 slot2_Src1 slot2_Src2 slot2_Amt1 slot2_Trg1 slot2_Amt2
+slot2_Trg2 slot2_Amt3 slot2_Trg3 slot2_Amt4 slot2_Trg4 slot3_Src1 slot3_Src2 slot3_Amt1 slot3_Trg1 slot3_Amt2 slot3_Trg2 slot3_Amt3 slot3_Trg3
+slot3_Amt4 slot3_Trg4 slot4_Src1 slot4_Src2 slot4_Amt1 slot4_Trg1 slot4_Amt2 slot4_Trg2 slot4_Amt3 slot4_Trg3 slot4_Amt4 slot4_Trg4 slot5_Src1
+slot5_Src2 slot5_Amt1 slot5_Trg1 slot5_Amt2 slot5_Trg2 slot5_Amt3 slot5_Trg3 slot5_Amt4 slot5_Trg4 slot6_Src1 slot6_Src2 slot6_Amt1 slot6_Trg1
+slot6_Amt2 slot6_Trg2 slot6_Amt3 slot6_Trg3 slot6_Amt4 slot6_Trg4 slot7_Src1 slot7_Src2 slot7_Amt1 slot7_Trg1 slot7_Amt2 slot7_Trg2 slot7_Amt3
+slot7_Trg3 slot7_Amt4 slot7_Trg4 slot8_Src1 slot8_Src2 slot8_Amt1 slot8_Trg1 slot8_Amt2 slot8_Trg2 slot8_Amt3 slot8_Trg3 slot8_Amt4 slot8_Trg4
+slot9_Src1 slot9_Src2 slot9_Amt1 slot9_Trg1 slot9_Amt2 slot9_Trg2 slot9_Amt3 slot9_Trg3 slot9_Amt4 slot9_Trg4 slot10_Src1 slot10_Src2 slot10_Amt1
+slot10_Trg1 slot10_Amt2 slot10_Trg2 slot10_Amt3 slot10_Trg3 slot10_Amt4 slot10_Trg4 slot11_Src1 slot11_Src2 slot11_Amt1 slot11_Trg1 slot11_Amt2
+slot11_Trg2 slot11_Amt3 slot11_Trg3 slot11_Amt4 slot11_Trg4 slot12_Src1 slot12_Src2 slot12_Amt1 slot12_Trg1 slot12_Amt2 slot12_Trg2 slot12_Amt3
+slot12_Trg3 slot12_Amt4 slot12_Trg4 slot13_Src1 slot13_Src2 slot13_Amt1 slot13_Trg1 slot13_Amt2 slot13_Trg2 slot13_Amt3 slot13_Trg3 slot13_Amt4
+slot13_Trg4 slot14_Src1 slot14_Src2 slot14_Amt1 slot14_Trg1 slot14_Amt2 slot14_Trg2 slot14_Amt3 slot14_Trg3 slot14_Amt4 slot14_Trg4 slot15_Src1
+slot15_Src2 slot15_Amt1 slot15_Trg1 slot15_Amt2 slot15_Trg2 slot15_Amt3 slot15_Trg3 slot15_Amt4 slot15_Trg4 osc1_mute osc2_mute osc3_mute osc4_mute
+stp1_start1 stp1_start2 stp1_start3 stp1_start4 stp1_start5 stp1_start6 stp1_start7 stp1_start8 stp1_start9 stp1_start10 stp1_start11 stp1_start12
+stp1_start13 stp1_start14 stp1_start15 stp1_start16 stp1_end1 stp1_end2 stp1_end3 stp1_end4 stp1_end5 stp1_end6 stp1_end7 stp1_end8 stp1_end9
+stp1_end10 stp1_end11 stp1_end12 stp1_end13 stp1_end14 stp1_end15 stp1_end16 stp1_crvX1 stp1_crvX2 stp1_crvX3 stp1_crvX4 stp1_crvX5 stp1_crvX6
+stp1_crvX7 stp1_crvX8 stp1_crvX9 stp1_crvX10 stp1_crvX11 stp1_crvX12 stp1_crvX13 stp1_crvX14 stp1_crvX15 stp1_crvX16 stp1_crvY1 stp1_crvY2 stp1_crvY3
+stp1_crvY4 stp1_crvY5 stp1_crvY6 stp1_crvY7 stp1_crvY8 stp1_crvY9 stp1_crvY10 stp1_crvY11 stp1_crvY12 stp1_crvY13 stp1_crvY14 stp1_crvY15 stp1_crvY16
+stp1_rep1 stp1_rep2 stp1_rep3 stp1_rep4 stp1_rep5 stp1_rep6 stp1_rep7 stp1_rep8 stp1_rep9 stp1_rep10 stp1_rep11 stp1_rep12 stp1_rep13 stp1_rep14
+stp1_rep15 stp1_rep16 stp1_rate stp1_time stp1_mode stp1_start stp1_stop stp1_mono stp1_rtrg stp1_loop stp1_hold1 stp1_hold2 stp1_hold3 stp1_hold4
+stp1_hold5 stp1_hold6 stp1_hold7 stp1_hold8 stp1_hold9 stp1_hold10 stp1_hold11 stp1_hold12 stp1_hold13 stp1_hold14 stp1_hold15 stp1_hold16 stp2_start1
+stp2_start2 stp2_start3 stp2_start4 stp2_start5 stp2_start6 stp2_start7 stp2_start8 stp2_start9 stp2_start10 stp2_start11 stp2_start12 stp2_start13
+stp2_start14 stp2_start15 stp2_start16 stp2_end1 stp2_end2 stp2_end3 stp2_end4 stp2_end5 stp2_end6 stp2_end7 stp2_end8 stp2_end9 stp2_end10 stp2_end11
+stp2_end12 stp2_end13 stp2_end14 stp2_end15 stp2_end16 stp2_crvX1 stp2_crvX2 stp2_crvX3 stp2_crvX4 stp2_crvX5 stp2_crvX6 stp2_crvX7 stp2_crvX8
+stp2_crvX9 stp2_crvX10 stp2_crvX11 stp2_crvX12 stp2_crvX13 stp2_crvX14 stp2_crvX15 stp2_crvX16 stp2_crvY1 stp2_crvY2 stp2_crvY3 stp2_crvY4 stp2_crvY5
+stp2_crvY6 stp2_crvY7 stp2_crvY8 stp2_crvY9 stp2_crvY10 stp2_crvY11 stp2_crvY12 stp2_crvY13 stp2_crvY14 stp2_crvY15 stp2_crvY16 stp2_rep1 stp2_rep2
+stp2_rep3 stp2_rep4 stp2_rep5 stp2_rep6 stp2_rep7 stp2_rep8 stp2_rep9 stp2_rep10 stp2_rep11 stp2_rep12 stp2_rep13 stp2_rep14 stp2_rep15 stp2_rep16
+stp2_rate stp2_time stp2_mode stp2_start stp2_stop stp2_mono stp2_rtrg stp2_loop stp2_hold1 stp2_hold2 stp2_hold3 stp2_hold4 stp2_hold5 stp2_hold6
+stp2_hold7 stp2_hold8 stp2_hold9 stp2_hold10 stp2_hold11 stp2_hold12 stp2_hold13 stp2_hold14 stp2_hold15 stp2_hold16 arp_on arp_length arp_speed
+arp_swing arp_mode arp_octave arp_velocity arp_wrap arp_vel1 arp_vel2 arp_vel3 arp_vel4 arp_vel5 arp_vel6 arp_vel7 arp_vel8 arp_vel9 arp_vel10
+arp_vel11 arp_vel12 arp_vel13 arp_vel14 arp_vel15 arp_vel16 arp_hold1 arp_hold2 arp_hold3 arp_hold4 arp_hold5 arp_hold6 arp_hold7 arp_hold8 arp_hold9
+arp_hold10 arp_hold11 arp_hold12 arp_hold13 arp_hold14 arp_hold15 arp_hold16 arp_note1 arp_note2 arp_note3 arp_note4 arp_note5 arp_note6 arp_note7
+arp_note8 arp_note9 arp_note10 arp_note11 arp_note12 arp_note13 arp_note14 arp_note15 arp_note16 shp_mute phs_mute chr_mute del_mute rev_mute warm
+boost soft macro1 macro2 macro3 macro4 pitch_shift pitch_fine - mod_wheel anticlick
