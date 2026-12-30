@@ -125,6 +125,10 @@ input[type=checkbox] { width: 17px; height: 17px; margin: 1px 0 0; flex: none; a
 .f .lab button { padding: 0; font-size: 13px; line-height: 1; }
 .f .n { color: var(--soft); font-weight: 400; }
 .f .n.bad { color: var(--bad); font-weight: 600; }
+/* A date field that's empty says so. See emptyDates() */
+.f > .unset, .f:has(> .unset:not(:focus))::after { grid-area: 2 / 1; }
+.unset:not(:focus)::-webkit-datetime-edit { opacity: 0; }
+.f:has(> .unset:not(:focus))::after { content: attr(data-empty); align-self: center; padding-left: 10px; font-size: 14px; font-weight: 400; color: var(--soft); pointer-events: none; }
 .c { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; }
 
 /* ── Settings column ── */
@@ -172,6 +176,16 @@ dialog [data-account=buffer]:not(:has(p)), dialog [data-account=buffer] .acts { 
 .help summary { font-size: 13px; cursor: pointer; }
 .help p { margin-top: 6px; font-size: 13px; color: var(--soft); }
 
+/* ── When each reel goes out ── */
+#plan { border-top: 1px solid var(--rule); padding: 14px 0 18px; }
+#plan h3 { margin-bottom: 8px; }
+.plan { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px 20px; align-items: baseline; }
+.plan li { display: contents; }
+.plan li > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.plan button { padding: 0; color: var(--ink); text-decoration-color: transparent; }
+.plan li > :last-child { color: var(--soft); font-size: 13px; }
+.plan .now > :first-child { color: var(--warn); font-weight: 700; }
+
 /* ── The list ── */
 .listHead { display: flex; gap: 20px; align-items: baseline; padding: 14px 0 10px; }
 #count { color: var(--soft); margin-right: auto; }
@@ -185,6 +199,7 @@ h4.name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: now
 .status { flex: none; max-width: 46%; font-weight: 500; color: var(--soft); text-align: right; }
 .status.busy, .status.done { color: var(--ink); }
 .status.busy { font-weight: 600; }
+.status.warn { color: var(--warn); font-weight: 700; }
 .status.bad { color: var(--bad); font-weight: 600; }
 .status a { color: inherit; text-underline-offset: 3px; }
 .rowTop button { flex: none; }
@@ -240,6 +255,9 @@ dialog a, .account a { color: inherit; }
 #quitting p { margin-bottom: 22px; }
 #quitting .foot { margin-bottom: 0; justify-content: flex-end; }
 .foot .primary { width: auto; padding: 9px 26px; font-size: 16px; }
+#postingNow { width: min(560px, calc(100vw - 32px)); }
+#postingNow .plan { margin: 14px 0 22px; }
+#postingNow .foot { justify-content: flex-end; }
 #guide { width: min(600px, calc(100vw - 32px)); padding-bottom: 0; }
 #guideTitle { outline: 0; }
 #guideBody { display: grid; gap: 16px; padding-bottom: 22px; font-size: 15px; }
