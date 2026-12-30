@@ -84,8 +84,7 @@ class Samples:
             if c["stretch_mode"] == 0:         # resampling: speed and pitch move together
                 y = audio._read(src, 0, 1e6, f",asetrate={round(rate * speed)},aresample={rate}")
             else:
-                from pedalboard import time_stretch
-                y = time_stretch(np.ascontiguousarray(audio._read(src, 0, 1e6).T), rate, stretch_factor=speed, pitch_shift_in_semitones=semitones).T
+                y = audio.stretch(audio._read(src, 0, 1e6), rate, speed, semitones, formants=True)
             n = sum(isinstance(k, tuple) and len(k) == 4 for k in self.used) + 1
             out = self.folder / "Samples" / "Processed" / "Stretch" / f"{s['name']} {n}.wav"
             out.parent.mkdir(parents=True, exist_ok=True)

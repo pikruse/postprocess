@@ -13,7 +13,7 @@ from src.app import NAME, VERSION
 mac, windows = sys.platform == "darwin", sys.platform == "win32"
 datas = [(f"{root}/{f}", f) for f in ("ui", "fonts")] + [(f"{root}/LICENSE", "."), (f"{root}/licenses", "licenses")]
 datas += [(f"{root}/src/daw/{f}", "src/daw") for f in ("wrappers.json", "vst3_ids.json", "live12.xml.gz", "spire.txt")]
-binaries, hidden = [], ["pedalboard"]
+binaries, hidden = [], ["python_stretch.Signalsmith"]
 for package in ("librosa", "playwright", "imageio_ffmpeg"):
     d, b, h = collect_all(package)
     datas += d; binaries += b; hidden += h
@@ -32,6 +32,6 @@ if mac:
                "CFBundleDisplayName": NAME,
                "LSMinimumSystemVersion": os.environ.get("MIN_MACOS", "13.5"),
                "LSApplicationCategoryType": "public.app-category.music",
-               "NSHumanReadableCopyright": "Copyright 2026 Peter Kruse. GPLv3.",
+               "NSHumanReadableCopyright": "Copyright 2026 Peter Kruse and contributors. Free for non-commercial use.",
                "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},      # the window's page comes from this computer
                **{f"NS{f}FolderUsageDescription": why for f in ("Desktop", "Documents", "Downloads")}})

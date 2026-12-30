@@ -55,7 +55,9 @@ You can also change the code and send a pull request. [For developers](docs/deve
 
 ## License
 
-Copyright 2026 Peter Kruse. PostProcess is free software under the [GNU General Public License v3](LICENSE), without a warranty.
-It includes [other people's work](docs/developers.md#other-peoples-work), each under its own license.
+PostProcess is free for non-commercial use. You can also use it for your own music, and sell the beats you make with it.
+You can't sell PostProcess itself, or make it part of a paid product or service. [The license](LICENSE) has the exact terms.
+
+Copyright 2026 Peter Kruse and contributors. The app includes [other people's work](docs/developers.md#other-peoples-work), under their own licenses.
 
 PostProcess isn't connected to Ableton, Image-Line, BeatStars, Buffer, Google, Instagram, TikTok or Cableguys.
