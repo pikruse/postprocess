@@ -7,7 +7,8 @@ You need Python 3.11 or 3.12.
 ```bash
 git clone https://github.com/pikruse/postprocess.git
 cd postprocess
-pip install -r requirements.txt
+pip install --require-hashes -r packaging/requirements-build.txt
+pip install --no-build-isolation --require-hashes -r requirements.txt
 python gui.py
 ```
 
@@ -47,6 +48,11 @@ in the window, renders two videos, converts a project both ways, checks that it 
 3. Push a tag with the same number: `git fetch && git tag v1.1.0-beta.1 origin/main && git push origin v1.1.0-beta.1`.
 4. The installers land in a draft, which only you can see. Open [Releases](https://github.com/pikruse/postprocess/releases), click the
    pencil on the draft, then **Publish release**.
+5. Each release includes `PostProcess-SHA256SUMS`; verify downloaded installers with `sha256sum -c PostProcess-SHA256SUMS`.
+   GitHub also attests installer provenance; verify an installer with `gh attestation verify <installer> --repo pikruse/postprocess`.
+
+The dependency locks in `requirements.txt` and `packaging/requirements-*.txt` are generated with `uv pip compile --generate-hashes --universal --python-version 3.11`.
+Update the corresponding `.in` file and regenerate all affected locks together.
 
 ## How rendering works
 
