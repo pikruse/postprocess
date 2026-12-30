@@ -13,9 +13,9 @@ A free app for Mac and Windows that does the work after the beat is made.
 
 | Your computer | Download |
 |---|---|
-| Mac with an M chip (M1 or newer) | [PostProcess-apple-silicon.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.5/PostProcess-apple-silicon.pkg) |
-| Mac with an Intel chip | [PostProcess-intel.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.5/PostProcess-intel.pkg) |
-| Windows 10 or 11 | [PostProcess-Setup.exe](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.5/PostProcess-Setup.exe) |
+| Mac with an M chip (M1 or newer) | [PostProcess-apple-silicon.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.6/PostProcess-apple-silicon.pkg) |
+| Mac with an Intel chip | [PostProcess-intel.pkg](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.6/PostProcess-intel.pkg) |
+| Windows 10 or 11 | [PostProcess-Setup.exe](https://github.com/pikruse/postprocess/releases/download/v1.1.0-beta.6/PostProcess-Setup.exe) |
 
 Not sure which Mac you have? Open the Apple menu and click **About This Mac**. You need macOS 13.5 or newer.
 

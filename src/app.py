@@ -16,7 +16,7 @@ from pathlib import Path
 
 from src import system
 
-NAME, VERSION = "PostProcess", "1.1.0-beta.5"        # with a "-beta.1" it's a pre-release, see docs/developers.md
+NAME, VERSION = "PostProcess", "1.1.0-beta.6"        # with a "-beta.1" it's a pre-release, see docs/developers.md
 ROOT = Path(__file__).resolve().parent.parent       # the code, with ui/ and fonts/
 
 DATA = system.APP_DATA / NAME
