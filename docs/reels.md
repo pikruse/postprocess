@@ -34,6 +34,11 @@ top goes out first. A reel you've already sent can't be moved.
 **Collaborators** get an invite, up to 5 per reel. Instagram doesn't allow them on trial reels, so with a trial copy they go on the
 normal one. For a plain mention, type `@name` in the caption.
 
+## Captions
+
+If you don't write a caption for all reels, each one's name is its caption, on every platform. That's the video's file name until you
+change it. To post without a caption, empty the box in the reel itself.
+
 ## ManyChat
 
 Give a reel a keyword, and a line like `Comment "BEAT" and I'll DM you the link` is added to its Instagram caption.
