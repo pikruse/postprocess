@@ -19,6 +19,11 @@ off by then.
 **Cancel** stops a reel that hasn't gone to Buffer yet. If it's already scheduled on some platforms, PostProcess says which. Delete those
 in Buffer. **Retry** only does the platforms that are left, and reuses the upload.
 
+## Change the order
+
+Drag a reel by its picture or the dots next to its name. The times stay in place and the reels move through them, so the one you put on
+top goes out first. A reel you've already sent can't be moved.
+
 ## Instagram
 
 - **Reel:** a normal reel.

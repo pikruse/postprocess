@@ -18,6 +18,8 @@ Name files like `NightDrive 140 pk.mp3` and PostProcess fills in the name, BPM a
 ## Schedule
 
 - Set **First beat** and **Days between**, then click **Apply to all beats**.
+- Drag a beat by the dots next to its name to change the order. The times stay in place and the beats move through them, so the one you
+  put on top goes out first.
 - **Post first beat now** sends the top beat in the list right away. If the others have no publish times yet, they're set to follow,
   spaced by **Days between**. They stay in the list until you click **Upload**.
 - **Continue my schedule** starts after your last scheduled YouTube video, at the same time of day.
