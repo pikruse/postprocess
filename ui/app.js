@@ -247,6 +247,7 @@ function updateButtons() {
   $('sstart').disabled = sending || !ns;
   $('postNow').textContent = nb === 1 ? 'Post now' : 'Post first beat now';
   $('postNow').disabled = sending || !nb || skips();
+  for (const id of ['rfirstTime', 'rfirstNow', 'rschedStart', 'rschedEvery', 'rschedUnit']) $(id).disabled = sending;
   $('start').disabled = sending || !nb; $('rstart').disabled = sending || !nr; $('pstart').disabled = sending || !np;
 }
 let sending = false;
@@ -360,7 +361,7 @@ function rowShell(it, list, noun, rerender) {
     const name = h('input', { className: 'name', value: it.title, placeholder: `${noun} name`, ariaLabel: `${noun} name`, title: it.name });
     name.oninput = () => { it.title = name.value; it.sync(); updateFrame(); };
     const x = h('button', { className: 'x', ariaLabel: `Remove ${it.title}`, title: 'Remove' }, cross());
-    x.onclick = () => { list.splice(list.indexOf(it), 1); rerender(); };
+    x.onclick = () => { if (list === reels) takeOut(it); else list.splice(list.indexOf(it), 1); rerender(); };
     top.append(name, it.statusBox, x);
   }
   if (locked) {
@@ -826,6 +827,8 @@ function planLines(list, go) {                         // go: what a click on a 
 }
 let planKey = '';
 function showPlan() {
+  $('rstartLabel').textContent = firstNow() ? 'The rest start' : 'Date and time';
+  $('rstartField').hidden = firstNow() && toSchedule().length === 1;
   const list = mode === 'reels' ? reels.filter(it => !canRetry(it)) : [];
   $('plan').hidden = list.length < 2;
   const key = JSON.stringify([$('rdraft').checked, ...list.map(it => [it.title, it.publishAt, it.jobId, it.status])]);
@@ -833,10 +836,10 @@ function showPlan() {
   planKey = key;
   $('planLines').replaceChildren(...planLines(list, it => { it.node.scrollIntoView({ block: 'center' }); }));
 }
-// Reels without a publish time go out at once. If that's several, or only some of the batch, it may be a slip
+// Reels without a publish time go out at once. Unless that's the one you picked "Post now" for, it may be a slip
 async function sureToPost(list) {
   const now = list.filter(it => !it.publishAt), rest = list.length - now.length, box = $('postingNow');
-  if (!now.length || list.length === 1 || $('rdraft').checked) return true;
+  if (!now.length || list.length === 1 || $('rdraft').checked || (firstNow() && now.length === 1 && now[0] === list[0])) return true;
   $('postingTitle').textContent = now.length === 1 ? 'Post one of them right now?' : `Post ${now.length} reels right now?`;
   $('postingText').textContent = now.length === 1 ? `"${now[0].title}" has no publish time, so it goes out in a few minutes.`
     : `${rest ? 'These' : 'They'} have no publish time, so ${now.length === 2 ? 'both' : `all ${now.length}`} go out at once, in a few minutes.`;
@@ -899,6 +902,7 @@ function readPoster(it) {                              // a still from the video
   v.onerror = done;
 }
 function addReels(files) {
+  const added = [];
   for (const f of files) {
     if (reels.some(it => it.name === f.name && !it.jobId)) continue;
     const it = {
@@ -908,9 +912,10 @@ function addReels(files) {
       keyword: '', collabs: '', publishAt: '', trialDelay: 0,
       jobId: null, status: 'ready', url: null,
     };
-    reels.push(it);
+    reels.push(it); added.push(it);
     readPoster(it);
   }
+  if (added.length) scheduleNew(added);
   renderReels();
 }
 
@@ -946,7 +951,7 @@ function buildReel(it) {
         note: () => { const t = reelText(it, 'instagram'), n = hashtagCount(t);
                       return { text: `${t.length}/2200` + (n ? `, ${plural(n, 'hashtag')}` : ''), bad: t.length > 2200 || n > 30 }; },
         reset: { text: 'Use shared', on: () => it.caption !== null, run: () => { it.caption = null; } } }),
-      field(it, 'Publish', h('input', { type: 'datetime-local' }), { get: () => it.publishAt, set: v => { it.publishAt = v; updateFrame(); },
+      field(it, 'Publish', h('input', { type: 'datetime-local' }), { get: () => it.publishAt, set: v => { it.publishAt = v; readSchedule(); updateFrame(); },
         note: () => ({ text: '', bad: inPast(it.publishAt) }) }),
       field(it, 'ManyChat keyword', h('input', { placeholder: 'BEAT', title: 'Adds your "comment this word" line to the caption' }),
         { get: () => it.keyword, set: v => { it.keyword = v; kwSummary(); } }),
@@ -979,24 +984,58 @@ function kwSummary() {
   $('rkwSummary').textContent = kws.length ? `Keywords in this batch: ${kws.join(', ')}` : '';
 }
 
-$('rschedApply').onclick = () => {
-  const targets = reels.filter(it => !it.jobId);
-  if (!targets.length) return say('Add reels first, then apply the schedule', true);
-  const start = $('rschedStart').value;
-  if (!start && !targets.some(it => it.publishAt)) {
-    $('rschedStart').focus();
-    return say('Pick when the first reel goes out, then apply', true);
-  }
-  if (!start) {
-    targets.forEach(it => { it.publishAt = ''; });
-    say(`Publish times cleared, so ${targets.length === 1 ? 'it posts' : `all ${targets.length} post`} right away`);
-  } else {
-    const every = Math.max(0, Math.round(+$('rschedEvery').value || 0)), unit = $('rschedUnit').value;
-    spread(targets, start, every, unit);
-    say(`${plural(targets.length, 'reel')} set from ${fmtWhen(start)}` + (targets.length > 1 ? `, ${plural(every, unit.slice(0, -1))} apart` : '') + '. Nothing is sent until you click the button below');
-  }
+// ── The schedule: the first reel goes out at a time you pick or right now, and the rest follow ──
+// The reels get their times as soon as you change something here, so one click on the big button sends all of them
+const toSchedule = () => reels.filter(it => !it.jobId), firstNow = () => $('rfirstNow').checked;
+const reelGap = () => Math.max(0, Math.round(+$('rschedEvery').value || 0));
+let ownStart = false;                                  // you picked the date, so it stays when the gap changes
+function gapAfter(from) {
+  const next = {};
+  spread([{}, next], from, reelGap() || 1, $('rschedUnit').value);
+  return next.publishAt;
+}
+// Until you pick a date: one gap from now, or from the last reel you scheduled here
+function suggestStart() {
+  const last = reels.filter(it => it.jobId && it.publishAt && !it.draft && !canRetry(it)).map(it => it.publishAt).sort().pop() || '';
+  const now = toLocalInput(new Date());
+  return gapAfter(last > now ? last : now);
+}
+function scheduleReels() {
+  const list = toSchedule();
+  if (!list.length) return updateFrame();
+  if (!ownStart) $('rschedStart').value = suggestStart();
+  if (firstNow()) list[0].publishAt = '';
+  spread(firstNow() ? list.slice(1) : list, $('rschedStart').value, reelGap(), $('rschedUnit').value);
+  list.forEach(it => { if (it.status === 'ready — Buffer full') it.status = 'ready'; });
   renderReels();
-};
+}
+// New reels go after the ones that are there
+function scheduleNew(added) {
+  const last = toSchedule().filter(it => !added.includes(it)).map(it => it.publishAt).sort().pop();
+  if (last === undefined) {
+    if (inPast($('rschedStart').value)) ownStart = false;
+    return scheduleReels();
+  }
+  if (!last && !ownStart) $('rschedStart').value = suggestStart();
+  spread(added, last ? gapAfter(last) : $('rschedStart').value, reelGap(), $('rschedUnit').value);
+}
+// The times stay where they are when you take a reel out, and the ones below it move up
+function takeOut(it) {
+  const times = toSchedule().map(x => x.publishAt);
+  reels.splice(reels.indexOf(it), 1);
+  if (!sending) toSchedule().forEach((x, k) => { x.publishAt = times[k]; });
+}
+// The other way around: you set a time on a reel itself, or the first ones have been sent
+function readSchedule() {
+  const [first, second] = toSchedule();
+  if (first && first.publishAt) $('rfirstTime').checked = true;
+  const lead = firstNow() ? second : first;
+  if (lead && lead.publishAt && lead.publishAt !== $('rschedStart').value) { $('rschedStart').value = lead.publishAt; ownStart = true; }
+}
+for (const id of ['rfirstTime', 'rfirstNow', 'rschedUnit']) $(id).addEventListener('change', scheduleReels);
+$('rschedEvery').addEventListener('input', () => { if ($('rschedEvery').value) scheduleReels(); });
+$('rschedStart').addEventListener('input', () => { ownStart = !!$('rschedStart').value; if (ownStart) scheduleReels(); });
+$('rschedStart').addEventListener('blur', () => { if (!ownStart) scheduleReels(); });
 
 $('rstart').onclick = async () => {
   const pending = reels.filter(it => !it.jobId);
@@ -1021,7 +1060,7 @@ $('rstart').onclick = async () => {
         if (over.length && $('rwhenFull').value === 'stop') {
           toSend = order.slice(0, fits);
           over.forEach(it => { it.status = 'ready — Buffer full'; });
-          note = `Buffer is full after ${plural(fits, 'reel')}. The other ${over.length} stay in the list, so schedule them again once earlier posts have gone out`;
+          note = `Buffer is full${fits ? ` after ${plural(fits, 'reel')}. The other ${over.length} stay` : ', so nothing was sent. The reels stay'} in the list, so schedule them again once earlier posts have gone out`;
         } else if (over.length)
           note = `${plural(fits, 'reel')} fit right now. The other ${over.length} go to Buffer as slots free up, so keep the app open`;
       }
@@ -1051,6 +1090,8 @@ $('rstart').onclick = async () => {
     if (toSend.every(it => it.jobId)) say(note || 'All queued. You can minimize PostProcess, uploads keep going');
   } finally {
     sending = false;
+    if (toSchedule().length) readSchedule();
+    else { $('rfirstTime').checked = true; $('rschedStart').value = ''; ownStart = false; }      // the next batch starts over
     renderReels();
     setTimeout(loadCapacity, 4000);
   }

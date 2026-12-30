@@ -4,9 +4,10 @@
 
 1. Drop finished vertical videos: mp4, mov, m4v or webm, up to 1 GB each.
 2. Write a caption for all of them, and change single ones where you like. `{name}` becomes the reel's name.
-3. Set the times. A reel without one posts right after the upload, and says so next to its name.
+3. Pick when the first reel goes out: **Set a time** or **Post now**. The rest follow, spaced by **Gap between reels**. With **Post now**,
+   **The rest start** is the date of the second one. You can also change the time on a single reel.
 4. Check the list on top, which shows when each reel goes out, and click the big button. It says what happens: **Schedule 5 reels**, or
-   **Post 2 now, schedule 3**. If several reels would post at once, PostProcess asks first.
+   **Post 1 now, schedule 4**. That one click sends all of them. If several reels would post at once, PostProcess asks first.
 
 PostProcess uploads each video to Buffer once and schedules it on every channel you picked. Buffer publishes it, so your computer can be
 off by then.
