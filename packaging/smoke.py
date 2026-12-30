@@ -41,8 +41,8 @@ class App:
     def __init__(self, url):
         self.url = url
 
-    def get(self, path):
-        with urlopen(self.url + path, timeout=30) as r:
+    def get(self, path, timeout=30):
+        with urlopen(self.url + path, timeout=timeout) as r:
             return r.read().decode("utf-8")
 
     def post(self, path, params=None, body=b"", refused=False):
@@ -76,6 +76,23 @@ class App:
                 sys.exit(f"{j['title']}: {j['status']}\n" + "\n".join(json.loads(self.get("/api/jobs"))["log"][-30:]))
             time.sleep(1)
         sys.exit(f"{j['title']} took too long: {j['status']}")
+
+
+def wait_for_learning(app, seconds=180):
+    deadline, state, last_error = time.monotonic() + seconds, "unavailable", None
+    while time.monotonic() < deadline:
+        try:
+            state = json.loads(app.get("/api/project/info", timeout=5))["learning"]
+        except HTTPError:
+            raise
+        except OSError as e:
+            last_error = e
+        else:
+            last_error = None
+            if not state.startswith("reading"):
+                return state
+        time.sleep(0.5)
+    sys.exit(f"learning plugins took too long: {last_error or state}")
 
 
 def fl_project(name):
@@ -250,8 +267,7 @@ def main():
         print(f"Ableton to an FL zip: {j['result']['output']}")
 
         app.post("/api/project/learn", {"folder": save_to})
-        while (state := json.loads(app.get("/api/project/info"))["learning"]).startswith("reading"):
-            time.sleep(0.5)
+        state = wait_for_learning(app)
         assert not state.startswith("error"), state
         print(f"learning plugins: {state}")
 

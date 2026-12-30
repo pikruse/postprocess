@@ -1,0 +1,13 @@
+numpy
+Pillow
+librosa
+decorator   # librosa needs it; went missing once and broke analysis
+imageio-ffmpeg
+click
+certifi         # the certificates to trust: the installed app brings its own Python, which finds none on a Mac
+google-api-python-client
+google-auth-oauthlib
+playwright      # BeatStars upload (uses your installed Google Chrome)
+python-stretch  # time-stretching for the Ableton converter. Nothing in here may be GPL, see docs/developers.md
+pywebview       # the app's window
+proxy-tools==0.1.0  # pywebview uses this; macOS builds it from its verified source distribution

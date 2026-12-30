@@ -38,10 +38,12 @@ jobs:
         run: test "$(grep -c "/releases/download/v$(python -c 'from src.app import VERSION; print(VERSION)')/" readme.md)" = 3
       - name: Get the libraries, in versions that run on older macOS too
         run: |
-          pip wheel -q proxy_tools -w wheels              # the only one without a ready-made wheel
-          pip install --only-binary=:all: --find-links wheels --platform "macosx_13_0_${{ matrix.wheels }}" \
-            --target "$(python -c 'import site; print(site.getsitepackages()[0])')" -r requirements.txt
-          pip install "pyinstaller==6.*"
+          pip install --require-hashes -r packaging/requirements-build.txt
+          pip wheel -q --no-deps --no-build-isolation --require-hashes -r packaging/requirements-proxy-tools.txt -w wheels
+          target="$(python -c 'import site; print(site.getsitepackages()[0])')"
+          pip install --no-deps --only-binary=:all: --require-hashes --find-links wheels --platform "macosx_13_0_${{ matrix.wheels }}" \
+            --target "$target" -r packaging/requirements-macos.txt
+          pip install --no-deps --no-index --find-links wheels --target "$target" "proxy-tools==0.1.0"
       - name: Build
         run: |
           pyinstaller --noconfirm --log-level WARN packaging/postprocess.spec
@@ -91,7 +93,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -r requirements.txt "pyinstaller==6.*"
+      - run: |
+          pip install --require-hashes -r packaging/requirements-build.txt
+          pip install --no-build-isolation --require-hashes -r requirements.txt
       - name: Build
         run: pyinstaller --noconfirm --log-level WARN packaging/postprocess.spec
       - name: Make the installer
@@ -139,12 +143,22 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v4
         with: { pattern: "PostProcess-*", merge-multiple: true }
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            PostProcess-*.pkg
+            PostProcess-Setup.exe
+      - name: Create checksums
+        run: sha256sum PostProcess-*.pkg PostProcess-Setup.exe > PostProcess-SHA256SUMS
       - run: |
           case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind= ;; esac
-          gh release create "$GITHUB_REF_NAME" PostProcess-* --draft $kind --title "PostProcess ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release create "$GITHUB_REF_NAME" PostProcess-*.pkg PostProcess-Setup.exe PostProcess-SHA256SUMS \
+            --draft $kind --title "PostProcess ${GITHUB_REF_NAME#v}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
