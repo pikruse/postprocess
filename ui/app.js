@@ -990,13 +990,19 @@ function reelProblems(it) {
 function readPoster(it) {                              // a still from the video, to tell reels apart
   it.poster = h('canvas', { className: 'poster', width: 144, height: 256 });
   const v = h('video', { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(it.file) });
-  const done = () => URL.revokeObjectURL(v.src);
-  v.onloadedmetadata = () => { v.currentTime = Math.min(1, v.duration / 3 || 0); };
-  v.onseeked = () => {
-    const c = it.poster, k = Math.max(c.width / v.videoWidth, c.height / v.videoHeight), w = v.videoWidth * k, hh = v.videoHeight * k;
-    c.getContext('2d').drawImage(v, (c.width - w) / 2, (c.height - hh) / 2, w, hh);
+  const done = () => { URL.revokeObjectURL(v.src); it.still = null; };
+  const draw = () => {
+    const c = it.poster, g = c.getContext('2d'), k = Math.max(c.width / v.videoWidth, c.height / v.videoHeight), w = v.videoWidth * k, hh = v.videoHeight * k;
+    g.drawImage(v, (c.width - w) / 2, (c.height - hh) / 2, w, hh);
+    if (!g.getImageData(c.width / 2, c.height / 2, 1, 1).data[3]) return false;      // nothing yet
     done();
+    return true;
   };
+  it.still = v;                                        // so it isn't thrown away while it loads
+  v.onloadedmetadata = () => { v.currentTime = Math.min(1, v.duration / 3 || 0); };
+  // On a Mac, the window says it's there about a second before it has the frame
+  const look = left => { if (!draw() && left) setTimeout(look, 250, left - 1); };
+  v.onseeked = () => look(120);
   v.onerror = done;
 }
 // The name is also the caption, so one with spaces stays as it is: "artist - song @some_one". "my_new-reel" becomes "my new reel"
