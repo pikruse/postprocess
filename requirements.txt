@@ -8,5 +8,5 @@ certifi         # the certificates to trust: the installed app brings its own Py
 google-api-python-client
 google-auth-oauthlib
 playwright      # BeatStars upload (uses your installed Google Chrome)
-pedalboard      # time-stretching for the Ableton converter
+python-stretch  # time-stretching for the Ableton converter. Nothing in here may be GPL, see docs/developers.md
 pywebview       # the app's window

@@ -88,8 +88,8 @@ handle plugins, and `audio.py` handles samples. `live12.xml.gz` holds empty trac
 
 The installers include these, each under its own license:
 
-- [FFmpeg](https://ffmpeg.org) (GPL), through [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)
-- [pedalboard](https://github.com/spotify/pedalboard) (GPLv3)
+- [FFmpeg](https://ffmpeg.org) (GPL), through [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg). It's a separate program that PostProcess starts
+- [python-stretch](https://github.com/gregogiudici/python-stretch) and the Signalsmith Stretch in it (MIT, [license](../licenses/python-stretch.txt))
 - [librosa](https://github.com/librosa/librosa) (ISC)
 - [Playwright](https://github.com/microsoft/playwright-python) (Apache 2.0)
 - [pywebview](https://github.com/r0x0r/pywebview) (BSD)
@@ -97,3 +97,6 @@ The installers include these, each under its own license:
 - [Oxanium](https://github.com/sevmeyer/oxanium) (SIL Open Font License)
 
 These are the main ones. `requirements.txt` lists the libraries PostProcess asks for.
+
+**Don't add a library under the GPL.** Its license doesn't go together with [PostProcess's own](../LICENSE), which is for non-commercial use.
+Versions up to 1.1.0-beta.5 are under the GNU General Public License v3, and stay that way.

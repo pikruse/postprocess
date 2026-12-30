@@ -112,6 +112,34 @@ def segments(clip, tempo):
     return out
 
 
+def stretch(y, rate, speed, semitones, formants):
+    """Change how fast audio (frames × channels) plays and its pitch, apart from each other. formants: a voice keeps its character."""
+    from python_stretch import Signalsmith
+
+    def run(pitch):
+        s = Signalsmith.Stretch()
+        s.preset(y.shape[1], rate)
+        s.setTimeFactor(speed)
+        s.setTransposeSemitones(pitch)
+        return s.process(np.ascontiguousarray(y.T, np.float32))
+
+    out = run(semitones)
+    if formants and semitones and out.shape[1] >= 2048:
+        import librosa                        # the library has no such setting, so this gives each moment the tone it had before
+
+        def tone(spec):                       # the spectrum without its fine lines, which are the pitch
+            c = np.fft.irfft(np.log(np.abs(spec) + 1e-5), axis=-2)
+            keep = rate // 700
+            c[..., keep:c.shape[-2] - keep + 1, :] = 0
+            return np.fft.rfft(c, axis=-2).real
+
+        before, spec = librosa.stft(run(0)), librosa.stft(out)
+        fixed = spec * np.exp(np.clip(tone(before) - tone(spec), -3, 3))
+        loud, now = (np.sqrt((np.abs(x) ** 2).sum(-2, keepdims=True)) for x in (before, fixed))
+        out = librosa.istft(fixed * loud / (now + 1e-9), length=out.shape[1])
+    return out.T
+
+
 def render_clip(src, clip, tempo, dst):
     """One arrangement clip as its own file: trim, warp, pitch, gain and fades."""
     rate, ch = _probe(str(src))
@@ -125,12 +153,7 @@ def render_clip(src, clip, tempo, dst):
         else:
             y = _read(src, s0, s1)
             if (shifted or clip["semitones"]) and not repitch and len(y):
-                try:
-                    from pedalboard import time_stretch
-                except ImportError:
-                    raise RuntimeError("warped clips need pedalboard. Run: pip install -r requirements.txt")
-                y = time_stretch(np.ascontiguousarray(y.T), rate, stretch_factor=speed, pitch_shift_in_semitones=clip["semitones"],
-                                 preserve_formants=clip["warp_mode"] == COMPLEX_PRO).T
+                y = stretch(y, rate, speed, clip["semitones"], formants=clip["warp_mode"] == COMPLEX_PRO)
         lead = min(frames, round(max(0.0, -s0) / speed * rate))      # the clip starts before the file does
         part = np.zeros((frames, ch), np.float32)
         y = y[:frames - lead]
