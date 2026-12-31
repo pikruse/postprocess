@@ -1,5 +1,7 @@
 # PostProcess
 
+**Disclaimer:** This app has been developed using the help of AI coding tools. While the project conception, feature additions, brainstorming, visuals, and testing were all done by humans, Claude and Codex were used to implement the code and help manage pull requests. For any further questions about AI usage, feel free to contact the developers directly.
+
 A free app for Mac and Windows that does the work after the beat is made.
 
 - **Beats:** makes a video for your beat, and posts it to YouTube and BeatStars.
